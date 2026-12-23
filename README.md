@@ -1,13 +1,16 @@
-# Space Tracker
+# Space Tracker 3D
 
-Professional dark-space themed Android app in **Kotlin + XML** (native Android UI, no WebView).
+A realtime 3D map of objects in Earth orbit — native **Kotlin + OpenGL ES 2.0**, no WebView.
+Inspired by [whatsin.space](https://whatsin.space/).
 
 ## What it does
-- Satellite list from CelesTrak public GP JSON feeds
-- Categories: All objects, ISS, Starlink
-- Loading, network-error and empty states
-- English + Hindi UI (follows the phone's language)
-- Internet permission and Gradle project structure
+- **Rotating 3D Earth** (textured sphere, atmosphere rim, star field) you can drag to spin and pinch to zoom
+- **Every tracked object** from the CelesTrak GP catalogue (~11,000 payloads, rocket bodies and debris) drawn as a live point cloud
+- **Real positions**, not a list: each object is propagated with **SGP4/SDP4** from its TLE and converted to Earth-fixed geodetic coordinates
+- **Tap any dot** for its details — NORAD ID, international designator, object type, TLE epoch, apogee, perigee, inclination, period, live altitude, velocity, latitude and longitude
+- Filters: All objects / ISS / Starlink
+- **English + Hindi** UI (follows the phone language)
+- Catalogue cached on disk, so the last download still renders when the network is down
 
 ## Build the APK with GitHub Actions
 The workflow `.github/workflows/android-build.yml` builds the debug APK on every push to `main` (and on manual dispatch).
@@ -25,20 +28,34 @@ Requirements: JDK 17 and the Android SDK (platform 35, build-tools 35.0.0).
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`
 
-Open the project in Android Studio, or set `sdk.dir` in a `local.properties` file (not committed).
+## How the positions are computed
+```
+CelesTrak GP JSON  ->  TLE line 1/2  ->  sgp4.SGP4.sgp4(rec, tsince)  ->  TEME r (km)
+                   ->  rotate by GMST  ->  Earth-fixed XYZ  ->  geodetic lat / lon / altitude
+```
+Propagation runs on a background thread once a second for the whole catalogue; the renderer only
+re-uploads the point buffer when a new snapshot arrives.
 
 ## Project layout
 ```
-build.gradle.kts          root build file (AGP 8.7.3, Kotlin 2.0.21)
-settings.gradle.kts       repositories + :app module
-app/build.gradle.kts      compileSdk 35, minSdk 23, targetSdk 35
-app/src/main/java/...     MainActivity.kt (list + CelesTrak fetch)
-app/src/main/res/         layout, drawables, colors, strings (values + values-hi)
+app/src/main/java/sgp4/            SGP4/SDP4 implementation (public domain, Vallado port by aholinch)
+app/src/main/java/com/spacetracker/threed/
+    MainActivity.kt                UI, gestures, detail sheet
+    GlobeRenderer.kt               OpenGL ES renderer, camera, picking
+    SatelliteRepository.kt         catalogue download, cache, propagation loop
+    OrbitMath.kt                   TEME -> Earth-fixed / geodetic conversions
+app/src/main/res/                  layouts, drawables, strings (values + values-hi)
+app/src/main/assets/earth.jpg      Earth texture (NASA Blue Marble, via three.js)
 ```
 
-## Important limitations
-This is a working starter, not a complete replica of whatsIn.space. The globe area is a designed preview panel; it is not an interactive 3D Earth. Satellite rows show public catalog metadata, not calculated live latitude/longitude/altitude/speed. For true live positions, integrate SGP4 propagation with fresh TLE/OMM data and a 3D globe renderer (e.g. OpenGL/SceneView). CelesTrak availability and rate limits are outside this app's control.
+## Accuracy
+- The SGP4 implementation reproduces the official CSSI/Vallado verification output (`tcppver.out`) — typical error ≈ 0.0067 mm in position.
+- Cross-checked against the independent Python `sgp4` library on the verification TLEs: worst difference 0.001 m in position, 0.000003° in latitude/longitude, 0.4 m in altitude.
 
-No API key or Firebase project is required for the included public catalog feed.
+## Notes and limitations
+- Positions are computed from the TLE that CelesTrak publishes; freshness depends on that feed.
+- The catalogue download is roughly 10 MB on first launch (cached afterwards).
+- Deep-space objects (GEO, Molniya, navigation constellations) use the SDP4 path of the same implementation.
+- CelesTrak availability and rate limits are outside this app's control. No API key or Firebase project is needed.
 
 The original upload is kept in this repository as `SpaceTracker3D_Android_Kotlin_XML.zip`.

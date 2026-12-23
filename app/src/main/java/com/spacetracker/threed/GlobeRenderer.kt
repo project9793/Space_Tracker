@@ -225,9 +225,11 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
             k++
         }
 
-        visibleIndices = indices
+        // Publish positions before indices so a concurrent pick() never reads
+        // an index list longer than the position array.
         satPositions = positions
         satColors = colors
+        visibleIndices = indices
         satCount = visible
 
         satVbo = upload(satVbo, positions)
