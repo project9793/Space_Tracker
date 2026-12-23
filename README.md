@@ -5,7 +5,7 @@ Inspired by [whatsin.space](https://whatsin.space/).
 
 ## What it does
 - **Rotating 3D Earth** (textured sphere, atmosphere rim, star field) you can drag to spin and pinch to zoom
-- **Every tracked object** from the CelesTrak GP catalogue (~11,000 payloads, rocket bodies and debris) drawn as a live point cloud
+- **Every tracked object** from the CelesTrak catalogue (~11,000 payloads, rocket bodies and debris) drawn as a live point cloud
 - **Real positions**, not a list: each object is propagated with **SGP4/SDP4** from its TLE and converted to Earth-fixed geodetic coordinates
 - **Tap any dot** for its details — NORAD ID, international designator, object type, TLE epoch, apogee, perigee, inclination, period, live altitude, velocity, latitude and longitude
 - Filters: All objects / ISS / Starlink
@@ -30,7 +30,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## How the positions are computed
 ```
-CelesTrak GP JSON  ->  TLE line 1/2  ->  sgp4.SGP4.sgp4(rec, tsince)  ->  TEME r (km)
+CelesTrak 3LE text (gp.php?GROUP=active&FORMAT=TLE)  ->  TLE line 1/2  ->  sgp4.SGP4.sgp4(rec, tsince)  ->  TEME r (km)
                    ->  rotate by GMST  ->  Earth-fixed XYZ  ->  geodetic lat / lon / altitude
 ```
 Propagation runs on a background thread once a second for the whole catalogue; the renderer only
@@ -54,7 +54,9 @@ app/src/main/assets/earth.jpg      Earth texture (NASA Blue Marble, via three.js
 
 ## Notes and limitations
 - Positions are computed from the TLE that CelesTrak publishes; freshness depends on that feed.
-- The catalogue download is roughly 10 MB on first launch (cached afterwards).
+- The GP JSON format carries OMM mean elements but no TLE lines, so the app reads the 3LE text feed instead.
+- The catalogue download is roughly 700 KB on first launch (cached afterwards, so the globe still draws offline).
+- Launcher icon and a splash screen (AndroidX SplashScreen) are included.
 - Deep-space objects (GEO, Molniya, navigation constellations) use the SDP4 path of the same implementation.
 - CelesTrak availability and rate limits are outside this app's control. No API key or Firebase project is needed.
 
