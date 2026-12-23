@@ -17,7 +17,9 @@
     <string name="hint_gesture">घुमाने के लिए खींचिए · ज़ूम के लिए पिंच कीजिए · जानकारी के लिए किसी बिंदु पर टैप कीजिए</string>
 
     <string name="load_failed_title">कैटलॉग उपलब्ध नहीं</string>
-    <string name="load_failed_sub">CelesTrak से संपर्क नहीं हो सका (%1$s)। कनेक्शन जाँचकर ऐप दोबारा खोलिए।</string>
+    <string name="error_title">सैटेलाइट लोड नहीं हो सके</string>
+    <string name="retry">फिर कोशिश कीजिए</string>
+    <string name="load_failed_sub">CelesTrak से संपर्क नहीं हो सका (%1$s)। कनेक्शन जाँचकर फिर कोशिश कीजिए।</string>
 
     <string name="detail_subtitle">%1$s · %2$s</string>
     <string name="d_norad">NORAD ID</string>

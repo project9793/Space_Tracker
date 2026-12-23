@@ -17,7 +17,9 @@
     <string name="hint_gesture">Drag to rotate · Pinch to zoom · Tap a dot for details</string>
 
     <string name="load_failed_title">Catalogue unavailable</string>
-    <string name="load_failed_sub">Could not reach CelesTrak (%1$s). Check the connection and reopen the app.</string>
+    <string name="error_title">Could not load satellites</string>
+    <string name="retry">Try again</string>
+    <string name="load_failed_sub">Could not reach CelesTrak (%1$s). Check the connection and tap Try again.</string>
 
     <string name="detail_subtitle">%1$s · %2$s</string>
     <string name="d_norad">NORAD ID</string>

@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,12 +29,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var countView: TextView
     private lateinit var hintView: TextView
     private lateinit var progress: ProgressBar
+    private lateinit var errorCard: LinearLayout
+    private lateinit var errorMessage: TextView
     private lateinit var chipAll: Button
     private lateinit var chipIss: Button
     private lateinit var chipStarlink: Button
 
     private val handler = Handler(Looper.getMainLooper())
-    private var activeFilter = GlobeRenderer.FILTER_ALL
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -51,6 +53,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
@@ -58,6 +61,8 @@ class MainActivity : AppCompatActivity() {
         countView = findViewById(R.id.count)
         hintView = findViewById(R.id.hint)
         progress = findViewById(R.id.progress)
+        errorCard = findViewById(R.id.errorCard)
+        errorMessage = findViewById(R.id.errorMessage)
         chipAll = findViewById(R.id.chipAll)
         chipIss = findViewById(R.id.chipIss)
         chipStarlink = findViewById(R.id.chipStarlink)
@@ -93,7 +98,6 @@ class MainActivity : AppCompatActivity() {
 
         globeView.setOnTouchListener { _, event ->
             scaleDetector.onTouchEvent(event)
-            if (event.actionMasked == MotionEvent.ACTION_UP) scaleDetector.onTouchEvent(event)
             gestureDetector.onTouchEvent(event)
             true
         }
@@ -103,10 +107,21 @@ class MainActivity : AppCompatActivity() {
         chipStarlink.setOnClickListener { applyFilter(GlobeRenderer.FILTER_STARLINK) }
         applyFilter(GlobeRenderer.FILTER_ALL)
 
+        findViewById<Button>(R.id.btnRetry).setOnClickListener { startLoad() }
+
         repository = SatelliteRepository(this)
+        startLoad()
+    }
+
+    private fun startLoad() {
+        errorCard.visibility = View.GONE
+        progress.visibility = View.VISIBLE
+        countView.text = getString(R.string.count_loading)
         repository.load(
             onReady = { size ->
                 runOnUiThread {
+                    progress.visibility = View.GONE
+                    errorCard.visibility = View.GONE
                     renderer.setData(repository.objects, repository.snapshot)
                     countView.text = getString(R.string.objects_count, size)
                 }
@@ -114,16 +129,15 @@ class MainActivity : AppCompatActivity() {
             onError = { message ->
                 runOnUiThread {
                     progress.visibility = View.GONE
-                    hintView.visibility = View.VISIBLE
+                    errorCard.visibility = View.VISIBLE
                     countView.text = getString(R.string.load_failed_title)
-                    hintView.text = getString(R.string.load_failed_sub, message)
+                    errorMessage.text = getString(R.string.load_failed_sub, message)
                 }
             }
         )
     }
 
     private fun applyFilter(filter: Int) {
-        activeFilter = filter
         renderer.filter = filter
         styleChip(chipAll, filter == GlobeRenderer.FILTER_ALL)
         styleChip(chipIss, filter == GlobeRenderer.FILTER_ISS)
