@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Space Tracker 3D</string>
+
+    <string name="header_title">SPACE TRACKER</string>
+    <string name="header_subtitle">EXPLORE THE ORBIT • LIVE DATA</string>
+    <string name="status_live">● LIVE</string>
+
+    <string name="hero_title">Earth, from above.</string>
+    <string name="hero_subtitle">Track satellites orbiting our planet in real time.</string>
+
+    <string name="orbital_overview">ORBITAL OVERVIEW</string>
+    <string name="globe_preview">3D globe preview</string>
+
+    <string name="quick_categories">QUICK CATEGORIES</string>
+    <string name="btn_all">All objects</string>
+    <string name="btn_iss">ISS</string>
+    <string name="btn_starlink">Starlink</string>
+
+    <string name="featured">Featured satellites</string>
+    <string name="loading">Loading…</string>
+    <string name="footer_source">Data source: CelesTrak public GP data. Positions are approximate and depend on the latest orbital elements.</string>
+
+    <string name="fetching">Fetching orbital data</string>
+    <string name="offline">Offline</string>
+    <string name="load_failed_title">Unable to load satellites</string>
+    <string name="load_failed_sub">Check internet and try again.</string>
+    <string name="data_unavailable">Data unavailable</string>
+    <string name="service_unavailable">Service unavailable</string>
+    <string name="retry_later">Please retry later.</string>
+    <string name="objects_count">%1$d objects</string>
+    <string name="no_match_title">No matching satellite</string>
+    <string name="no_match_sub">Try another category.</string>
+    <string name="data_error">Data error</string>
+    <string name="read_failed_title">Could not read data</string>
+    <string name="read_failed_sub">Try again later.</string>
+    <string name="unknown_object">Unknown object</string>
+    <string name="default_object_type">Satellite</string>
+    <string name="row_subtitle">NORAD ID  %1$s    •    %2$s</string>
+</resources>
