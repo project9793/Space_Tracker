@@ -3,38 +3,33 @@
     <string name="app_name">स्पेस ट्रैकर 3D</string>
 
     <string name="header_title">स्पेस ट्रैकर</string>
-    <string name="header_subtitle">कक्षा में झाँकिए • लाइव डेटा</string>
+    <string name="header_subtitle">धरती की कक्षा का रीयलटाइम 3D नक्शा</string>
     <string name="status_live">● लाइव</string>
+    <string name="status_cached">कैश से</string>
 
-    <string name="hero_title">धरती, ऊपर से।</string>
-    <string name="hero_subtitle">हमारे ग्रह के चारों ओर घूमते सैटेलाइट को रीयल टाइम में देखिए।</string>
+    <string name="count_loading">ऑर्बिटल कैटलॉग डाउनलोड हो रहा है…</string>
+    <string name="objects_count">%1$d ऑब्जेक्ट ट्रैक हो रहे हैं</string>
 
-    <string name="orbital_overview">कक्षा का नज़ारा</string>
-    <string name="globe_preview">3D ग्लोब प्रीव्यू</string>
+    <string name="filter_all">सभी</string>
+    <string name="filter_iss">आईएसएस</string>
+    <string name="filter_starlink">स्टारलिंक</string>
 
-    <string name="quick_categories">तुरंत श्रेणियाँ</string>
-    <string name="btn_all">सभी ऑब्जेक्ट</string>
-    <string name="btn_iss">आईएसएस</string>
-    <string name="btn_starlink">स्टारलिंक</string>
+    <string name="hint_gesture">घुमाने के लिए खींचिए · ज़ूम के लिए पिंच कीजिए · जानकारी के लिए किसी बिंदु पर टैप कीजिए</string>
 
-    <string name="featured">चुनिंदा सैटेलाइट</string>
-    <string name="loading">लोड हो रहा है…</string>
-    <string name="footer_source">डेटा स्रोत: CelesTrak का सार्वजनिक GP डेटा। स्थितियाँ अनुमानित हैं और नवीनतम ऑर्बिटल एलिमेंट पर निर्भर हैं।</string>
+    <string name="load_failed_title">कैटलॉग उपलब्ध नहीं</string>
+    <string name="load_failed_sub">CelesTrak से संपर्क नहीं हो सका (%1$s)। कनेक्शन जाँचकर ऐप दोबारा खोलिए।</string>
 
-    <string name="fetching">ऑर्बिटल डेटा आ रहा है</string>
-    <string name="offline">ऑफ़लाइन</string>
-    <string name="load_failed_title">सैटेलाइट लोड नहीं हो सके</string>
-    <string name="load_failed_sub">इंटरनेट जाँचिए और फिर कोशिश कीजिए।</string>
-    <string name="data_unavailable">डेटा उपलब्ध नहीं</string>
-    <string name="service_unavailable">सेवा उपलब्ध नहीं</string>
-    <string name="retry_later">कृपया थोड़ी देर बाद कोशिश कीजिए।</string>
-    <string name="objects_count">%1$d ऑब्जेक्ट</string>
-    <string name="no_match_title">कोई मेल खाता सैटेलाइट नहीं</string>
-    <string name="no_match_sub">दूसरी श्रेणी आज़माइए।</string>
-    <string name="data_error">डेटा में गड़बड़ी</string>
-    <string name="read_failed_title">डेटा पढ़ा नहीं जा सका</string>
-    <string name="read_failed_sub">बाद में फिर कोशिश कीजिए।</string>
-    <string name="unknown_object">अज्ञात ऑब्जेक्ट</string>
-    <string name="default_object_type">सैटेलाइट</string>
-    <string name="row_subtitle">NORAD ID  %1$s    •    %2$s</string>
+    <string name="detail_subtitle">%1$s · %2$s</string>
+    <string name="d_norad">NORAD ID</string>
+    <string name="d_epoch">TLE एपॉक</string>
+    <string name="d_apogee">अपोजी</string>
+    <string name="d_perigee">पेरिजी</string>
+    <string name="d_inclination">इन्क्लिनेशन</string>
+    <string name="d_period">पीरियड</string>
+    <string name="d_altitude">ऊँचाई</string>
+    <string name="d_velocity">रफ़्तार</string>
+    <string name="d_latitude">अक्षांश</string>
+    <string name="d_longitude">देशांतर</string>
+
+    <string name="credit">लाइव स्थितियाँ: CelesTrak GP एलिमेंट से SGP4 गणना, धरती के सापेक्ष निर्देशांक में। धरती की तस्वीर: NASA Blue Marble (three.js के ज़रिए)।</string>
 </resources>

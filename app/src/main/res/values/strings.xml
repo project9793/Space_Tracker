@@ -3,38 +3,33 @@
     <string name="app_name">Space Tracker 3D</string>
 
     <string name="header_title">SPACE TRACKER</string>
-    <string name="header_subtitle">EXPLORE THE ORBIT • LIVE DATA</string>
+    <string name="header_subtitle">REALTIME 3D MAP OF EARTH ORBIT</string>
     <string name="status_live">● LIVE</string>
+    <string name="status_cached">cached</string>
 
-    <string name="hero_title">Earth, from above.</string>
-    <string name="hero_subtitle">Track satellites orbiting our planet in real time.</string>
+    <string name="count_loading">Downloading orbital catalogue…</string>
+    <string name="objects_count">%1$d objects tracked</string>
 
-    <string name="orbital_overview">ORBITAL OVERVIEW</string>
-    <string name="globe_preview">3D globe preview</string>
+    <string name="filter_all">All</string>
+    <string name="filter_iss">ISS</string>
+    <string name="filter_starlink">Starlink</string>
 
-    <string name="quick_categories">QUICK CATEGORIES</string>
-    <string name="btn_all">All objects</string>
-    <string name="btn_iss">ISS</string>
-    <string name="btn_starlink">Starlink</string>
+    <string name="hint_gesture">Drag to rotate · Pinch to zoom · Tap a dot for details</string>
 
-    <string name="featured">Featured satellites</string>
-    <string name="loading">Loading…</string>
-    <string name="footer_source">Data source: CelesTrak public GP data. Positions are approximate and depend on the latest orbital elements.</string>
+    <string name="load_failed_title">Catalogue unavailable</string>
+    <string name="load_failed_sub">Could not reach CelesTrak (%1$s). Check the connection and reopen the app.</string>
 
-    <string name="fetching">Fetching orbital data</string>
-    <string name="offline">Offline</string>
-    <string name="load_failed_title">Unable to load satellites</string>
-    <string name="load_failed_sub">Check internet and try again.</string>
-    <string name="data_unavailable">Data unavailable</string>
-    <string name="service_unavailable">Service unavailable</string>
-    <string name="retry_later">Please retry later.</string>
-    <string name="objects_count">%1$d objects</string>
-    <string name="no_match_title">No matching satellite</string>
-    <string name="no_match_sub">Try another category.</string>
-    <string name="data_error">Data error</string>
-    <string name="read_failed_title">Could not read data</string>
-    <string name="read_failed_sub">Try again later.</string>
-    <string name="unknown_object">Unknown object</string>
-    <string name="default_object_type">Satellite</string>
-    <string name="row_subtitle">NORAD ID  %1$s    •    %2$s</string>
+    <string name="detail_subtitle">%1$s · %2$s</string>
+    <string name="d_norad">NORAD ID</string>
+    <string name="d_epoch">TLE epoch</string>
+    <string name="d_apogee">Apogee</string>
+    <string name="d_perigee">Perigee</string>
+    <string name="d_inclination">Inclination</string>
+    <string name="d_period">Period</string>
+    <string name="d_altitude">Altitude</string>
+    <string name="d_velocity">Velocity</string>
+    <string name="d_latitude">Latitude</string>
+    <string name="d_longitude">Longitude</string>
+
+    <string name="credit">Live positions: SGP4 propagation of CelesTrak GP elements, shown in Earth-fixed coordinates. Earth texture: NASA Blue Marble (via three.js).</string>
 </resources>
