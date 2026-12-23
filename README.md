@@ -9,6 +9,8 @@ Inspired by [whatsin.space](https://whatsin.space/).
 - **Real positions**, not a list: each object is propagated with **SGP4/SDP4** from its TLE and converted to Earth-fixed geodetic coordinates
 - **Tap any dot** for its details — NORAD ID, international designator, object type, TLE epoch, apogee, perigee, inclination, period, live altitude, velocity, latitude and longitude
 - Filters: All objects / ISS / Starlink
+- **Your location**: tap ◎ to centre the globe on you (GPS/network fix), then see which satellites are above your horizon right now — elevation, height, speed and azimuth, updating every second
+- **Ground track**: tap any overhead satellite to draw its next 90 minutes of track on the globe
 - **English + Hindi** UI (follows the phone language)
 - Catalogue cached on disk, so the last download still renders when the network is down
 
@@ -47,6 +49,11 @@ app/src/main/java/com/spacetracker/threed/
 app/src/main/res/                  layouts, drawables, strings (values + values-hi)
 app/src/main/assets/earth.jpg      Earth texture (NASA Blue Marble, via three.js)
 ```
+
+## Observer geometry
+The overhead list is a plain elevation/azimuth/range calculation: the observer is placed on the
+Earth-fixed sphere at their latitude/longitude, and each satellite's elevation is the angle between
+the observer's local vertical and the line of sight. Objects below the horizon are dropped.
 
 ## Accuracy
 - The SGP4 implementation reproduces the official CSSI/Vallado verification output (`tcppver.out`) — typical error ≈ 0.0067 mm in position.

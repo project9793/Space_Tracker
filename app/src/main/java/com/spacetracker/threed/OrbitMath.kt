@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * Conversions between the SGP4 output frame (TEME, km) and the renderer frame.
  *
  * Renderer frame is Earth-fixed and Y-up:
- *   X -> ECEF x (lon 0 on the equator), Y -> ECEF z (north pole), Z -> ECEF y.
+ *   X -> ECEF y (lon 90E on the equator), Y -> ECEF z (north pole), Z -> ECEF x (lon 0).
  * One render unit = one Earth radius (6371 km).
  */
 object OrbitMath {
@@ -31,9 +31,11 @@ object OrbitMath {
         val xe = c * r[0] + s * r[1]
         val ye = -s * r[0] + c * r[1]
         val ze = r[2]
-        out[offset] = (xe / EARTH_RADIUS_KM).toFloat()
+        // The globe mesh uses lon 0 -> +Z and lon 90E -> +X, which is the ECEF
+        // frame with x and y swapped: render = (y_ecef, z_ecef, x_ecef).
+        out[offset] = (ye / EARTH_RADIUS_KM).toFloat()
         out[offset + 1] = (ze / EARTH_RADIUS_KM).toFloat()
-        out[offset + 2] = (ye / EARTH_RADIUS_KM).toFloat()
+        out[offset + 2] = (xe / EARTH_RADIUS_KM).toFloat()
     }
 
     /**
