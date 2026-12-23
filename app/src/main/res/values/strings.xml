@@ -43,4 +43,13 @@
     <string name="theme_green">Green</string>
     <string name="detail_live_note">Live values update every second</string>
     <string name="credit">Live positions: SGP4 propagation of CelesTrak GP elements, shown in Earth-fixed coordinates. Earth texture: NASA Blue Marble (via three.js).</string>
+    <string name="btn_location">Centre on my location</string>
+    <string name="location_waiting">Finding your position…</string>
+    <string name="location_denied">Location permission was not granted. Tap ◎ to allow it.</string>
+    <string name="location_unavailable">Could not read your location. Turn on GPS and try again.</string>
+    <string name="observer_position">Above %1$s, %2$s</string>
+    <string name="overhead_title">Satellites overhead now</string>
+    <string name="overhead_subtitle">Above %1$s, %2$s · tap one for its track</string>
+    <string name="overhead_row">%1$s° up · %2$s km high · %3$s km/s · from %4$s°</string>
+    <string name="overhead_empty">No satellite above the horizon right now.</string>
 </resources>

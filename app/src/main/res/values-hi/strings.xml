@@ -43,4 +43,13 @@
     <string name="theme_green">हरा</string>
     <string name="detail_live_note">लाइव वैल्यू हर सेकंड अपडेट होती हैं</string>
     <string name="credit">लाइव स्थितियाँ: CelesTrak GP एलिमेंट से SGP4 गणना, धरती के सापेक्ष निर्देशांक में। धरती की तस्वीर: NASA Blue Marble (three.js के ज़रिए)।</string>
+    <string name="btn_location">मेरी लोकेशन पर लाइए</string>
+    <string name="location_waiting">आपकी लोकेशन खोजी जा रही है…</string>
+    <string name="location_denied">लोकेशन की अनुमति नहीं मिली। ◎ दबाकर अनुमति दीजिए।</string>
+    <string name="location_unavailable">लोकेशन नहीं मिल सकी। GPS चालू करके फिर कोशिश कीजिए।</string>
+    <string name="observer_position">%1$s, %2$s के ऊपर</string>
+    <string name="overhead_title">अभी सिर के ऊपर सैटेलाइट</string>
+    <string name="overhead_subtitle">%1$s, %2$s के ऊपर · ट्रैक देखने के लिए किसी पर टैप कीजिए</string>
+    <string name="overhead_row">%1$s° ऊपर · %2$s किमी ऊँचाई · %3$s किमी/से · %4$s° से</string>
+    <string name="overhead_empty">अभी कोई सैटेलाइट क्षितिज के ऊपर नहीं है।</string>
 </resources>

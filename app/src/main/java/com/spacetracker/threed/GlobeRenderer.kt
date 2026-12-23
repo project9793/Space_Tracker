@@ -36,6 +36,41 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     @Volatile private var glowColor = floatArrayOf(0.18f, 0.55f, 1.0f)
     @Volatile private var starColor = floatArrayOf(0.85f, 0.90f, 1.0f)
     @Volatile private var lightTheme = false
+    @Volatile private var accentColor = floatArrayOf(0.0f, 0.83f, 1.0f)
+
+    // ground track + observer marker, uploaded on the GL thread
+    @Volatile private var pendingTrack: FloatArray? = null
+    @Volatile private var pendingObserver: FloatArray? = null
+    private var trackVbo = 0
+    private var trackCount = 0
+    private var markerVbo = 0
+    private var markerCount = 0
+
+    /** Ground track points in render units (3 floats per point). */
+    fun setTrack(points: FloatArray) {
+        pendingTrack = points
+    }
+
+    /** Puts a marker where the observer stands. */
+    fun setObserver(latDeg: Double, lonDeg: Double, altKm: Double) {
+        val lat = Math.toRadians(latDeg)
+        val lon = Math.toRadians(lonDeg)
+        // marker sits just above the surface so it never z-fights the globe
+        val r = 1.002f
+        val cl = kotlin.math.cos(lat).toFloat()
+        pendingObserver = floatArrayOf(
+            (cl * kotlin.math.sin(lon).toFloat()) * r,
+            (kotlin.math.sin(lat).toFloat()) * r,
+            (cl * kotlin.math.cos(lon).toFloat()) * r
+        )
+    }
+
+    /** Rotates the camera so the given ground point faces the viewer. */
+    fun flyTo(latDeg: Double, lonDeg: Double, newDistance: Float = 2.9f) {
+        yaw = Math.toRadians(lonDeg).toFloat()
+        pitch = Math.toRadians(latDeg).toFloat().coerceIn(-1.45f, 1.45f)
+        distance = newDistance
+    }
 
     fun applyPalette(palette: Palette) {
         spaceColor = floatArrayOf(
@@ -45,6 +80,11 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         )
         glowColor = palette.glow
         starColor = palette.star
+        accentColor = floatArrayOf(
+            ((palette.accent shr 16) and 0xFF) / 255f,
+            ((palette.accent shr 8) and 0xFF) / 255f,
+            (palette.accent and 0xFF) / 255f
+        )
         lightTheme = palette.light
         appliedSelected = -2 // force the point colours to be rebuilt
     }
@@ -186,9 +226,12 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES20.glClearColor(bg[0], bg[1], bg[2], 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
+        applyPendingGeometry()
         drawStars()
         drawEarth()
         drawGlow()
+        drawTrack()
+        drawObserverMarker()
         drawSatellites()
     }
 
@@ -277,6 +320,50 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
             o.type.contains("DEBRIS", true) -> floatArrayOf(0.58f, 0.62f, 0.74f)
             else -> floatArrayOf(0.80f, 0.87f, 1.00f)
         }
+    }
+
+    private fun applyPendingGeometry() {
+        pendingTrack?.let {
+            trackVbo = upload(trackVbo, it)
+            trackCount = it.size / 3
+            pendingTrack = null
+        }
+        pendingObserver?.let {
+            markerVbo = upload(markerVbo, it)
+            markerCount = 1
+            pendingObserver = null
+        }
+    }
+
+    private fun drawTrack() {
+        if (trackCount < 2) return
+        GLES20.glUseProgram(pointProgram)
+        GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
+        GLES20.glUniform1f(uPointSize, 1f)
+        GLES20.glDisableVertexAttribArray(aPointColor)
+        GLES20.glVertexAttrib3f(aPointColor, accentColor[0], accentColor[1], accentColor[2])
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, trackVbo)
+        GLES20.glEnableVertexAttribArray(aPointPos)
+        GLES20.glVertexAttribPointer(aPointPos, 3, GLES20.GL_FLOAT, false, 0, 0)
+        GLES20.glLineWidth(2f)
+        GLES20.glDrawArrays(GLES20.GL_LINE_STRIP, 0, trackCount)
+        GLES20.glDisableVertexAttribArray(aPointPos)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+    }
+
+    private fun drawObserverMarker() {
+        if (markerCount == 0) return
+        GLES20.glUseProgram(pointProgram)
+        GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
+        GLES20.glUniform1f(uPointSize, 14f * densityScale)
+        GLES20.glDisableVertexAttribArray(aPointColor)
+        GLES20.glVertexAttrib3f(aPointColor, accentColor[0], accentColor[1], accentColor[2])
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, markerVbo)
+        GLES20.glEnableVertexAttribArray(aPointPos)
+        GLES20.glVertexAttribPointer(aPointPos, 3, GLES20.GL_FLOAT, false, 0, 0)
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 0, 1)
+        GLES20.glDisableVertexAttribArray(aPointPos)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
     }
 
     private fun drawSatellites() {

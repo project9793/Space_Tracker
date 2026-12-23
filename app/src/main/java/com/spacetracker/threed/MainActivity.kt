@@ -15,7 +15,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.text.SimpleDateFormat
@@ -47,6 +50,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnRetry: Button
     private lateinit var btnZoomIn: Button
     private lateinit var btnZoomOut: Button
+    private lateinit var btnLocation: Button
+
+    private lateinit var locationHelper: LocationHelper
+    private var observerLat: Double? = null
+    private var observerLon: Double? = null
+    private var observerAltKm: Double = 0.0
+
+    private var overheadDialog: BottomSheetDialog? = null
+    private var overheadRows: LinearLayout? = null
+    private var overheadOrder: List<Int> = emptyList()
 
     private var theme = AppTheme.DARK
     private var palette = paletteFor(AppTheme.DARK)
@@ -71,6 +84,7 @@ class MainActivity : AppCompatActivity() {
                 val suffix = if (repository.usingCache) " · " + getString(R.string.status_cached) else ""
                 countView.text = getString(R.string.objects_count, snap.count) + suffix
                 updateLiveSheet(snap)
+                updateOverhead(snap)
             }
             handler.postDelayed(this, 1000L)
         }
@@ -102,6 +116,8 @@ class MainActivity : AppCompatActivity() {
         btnRetry = findViewById(R.id.btnRetry)
         btnZoomIn = findViewById(R.id.btnZoomIn)
         btnZoomOut = findViewById(R.id.btnZoomOut)
+        btnLocation = findViewById(R.id.btnLocation)
+        locationHelper = LocationHelper(this)
 
         renderer = GlobeRenderer(this)
         globeView.setEGLContextClientVersion(2)
@@ -145,6 +161,7 @@ class MainActivity : AppCompatActivity() {
         btnColors.setOnClickListener { showThemePicker() }
         btnZoomIn.setOnClickListener { renderer.distance = (renderer.distance * 0.78f).coerceIn(1.25f, 14f) }
         btnZoomOut.setOnClickListener { renderer.distance = (renderer.distance * 1.28f).coerceIn(1.25f, 14f) }
+        btnLocation.setOnClickListener { ensureLocation() }
 
         theme = AppTheme.fromKey(getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_THEME, AppTheme.DARK.key))
         applyPalette(theme)
@@ -180,6 +197,8 @@ class MainActivity : AppCompatActivity() {
         btnZoomOut.setTextColor(palette.accent)
         btnColors.background = rounded(palette.surfaceAlt, palette.stroke, 17)
         btnColors.setTextColor(palette.textPrimary)
+        btnLocation.background = rounded(palette.surfaceAlt, palette.stroke, 17)
+        btnLocation.setTextColor(palette.accent)
         applyFilter(renderer.filter)
     }
 
@@ -301,6 +320,180 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
     }
 
+    // --------------------------------------------------------------- location
+
+    private fun ensureLocation() {
+        if (locationHelper.hasPermission()) {
+            onLocationReady()
+        } else {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                REQUEST_LOCATION
+            )
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_LOCATION) return
+        if (locationHelper.hasPermission()) onLocationReady() else showMessage(getString(R.string.location_denied))
+    }
+
+    private fun onLocationReady() {
+        val cached = locationHelper.lastKnown()
+        if (cached != null) applyObserver(cached.latitude, cached.longitude, cached.altitude / 1000.0)
+        countView.text = getString(R.string.location_waiting)
+        locationHelper.requestFix { location ->
+            if (location != null) {
+                applyObserver(location.latitude, location.longitude, location.altitude / 1000.0)
+            } else if (cached == null) {
+                showMessage(getString(R.string.location_unavailable))
+            }
+        }
+    }
+
+    private fun applyObserver(lat: Double, lon: Double, altKm: Double) {
+        observerLat = lat
+        observerLon = lon
+        observerAltKm = altKm
+        renderer.flyTo(lat, lon)
+        renderer.setObserver(lat, lon, altKm)
+        countView.text = getString(
+            R.string.observer_position,
+            String.format(Locale.US, "%.2f°", lat),
+            String.format(Locale.US, "%.2f°", lon)
+        )
+        showOverheadSheet()
+        repository.snapshot?.let { updateOverhead(it) }
+    }
+
+    private fun showMessage(text: String) {
+        errorCard.visibility = View.VISIBLE
+        errorMessage.text = text
+    }
+
+    private fun showOverheadSheet() {
+        if (overheadDialog?.isShowing == true) return
+        val dialog = BottomSheetDialog(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(24))
+            background = rounded(palette.surface, 0, 0)
+        }
+        val title = TextView(this).apply {
+            text = getString(R.string.overhead_title)
+            setTextColor(palette.textPrimary)
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val subtitle = TextView(this).apply {
+            val lat = observerLat
+            val lon = observerLon
+            text = if (lat != null && lon != null) {
+                getString(R.string.overhead_subtitle, String.format(Locale.US, "%.2f°", lat), String.format(Locale.US, "%.2f°", lon))
+            } else {
+                getString(R.string.overhead_title)
+            }
+            setTextColor(palette.textSecondary)
+            textSize = 11f
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        container.addView(title)
+        container.addView(subtitle)
+        container.addView(rows)
+        dialog.setContentView(container)
+        dialog.setOnDismissListener {
+            overheadDialog = null
+            overheadRows = null
+            overheadOrder = emptyList()
+        }
+        overheadDialog = dialog
+        overheadRows = rows
+        overheadOrder = emptyList()
+        dialog.show()
+        repository.snapshot?.let { updateOverhead(it) }
+    }
+
+    private fun updateOverhead(snap: SatSnapshot) {
+        val rows = overheadRows ?: return
+        val lat = observerLat ?: return
+        val lon = observerLon ?: return
+        val items = Overhead.compute(repository.objects, snap, lat, lon, observerAltKm)
+        val top = items.take(MAX_OVERHEAD)
+        val order = top.map { it.index }
+
+        if (order != overheadOrder) {
+            overheadOrder = order
+            rows.removeAllViews()
+            if (top.isEmpty()) {
+                rows.addView(TextView(this).apply {
+                    text = getString(R.string.overhead_empty)
+                    setTextColor(palette.textSecondary)
+                    textSize = 12f
+                    setPadding(0, dp(10), 0, dp(10))
+                })
+                return
+            }
+            for (item in top) {
+                val o = repository.objects.getOrNull(item.index) ?: continue
+                val row = TextView(this).apply {
+                    setTextColor(palette.textPrimary)
+                    textSize = 13f
+                    setPadding(0, dp(9), 0, dp(9))
+                    setLineSpacing(dp(3).toFloat(), 1f)
+                    setOnClickListener {
+                        overheadDialog?.dismiss()
+                        showDetail(item.index)
+                        showTrack(item.index)
+                    }
+                }
+                row.tag = item.index
+                row.text = overheadText(o.name, item)
+                rows.addView(row)
+            }
+        } else {
+            for (i in 0 until rows.childCount) {
+                val row = rows.getChildAt(i) as? TextView ?: continue
+                val index = row.tag as? Int ?: continue
+                val item = top.firstOrNull { it.index == index } ?: continue
+                val o = repository.objects.getOrNull(index) ?: continue
+                row.text = overheadText(o.name, item)
+            }
+        }
+    }
+
+    private fun overheadText(name: String, item: OverheadItem): String =
+        name + "\n" + getString(
+            R.string.overhead_row,
+            String.format(Locale.US, "%.0f", item.elevationDeg),
+            String.format(Locale.US, "%.0f", item.altitudeKm),
+            String.format(Locale.US, "%.2f", item.speedKms),
+            String.format(Locale.US, "%.0f", item.azimuthDeg)
+        )
+
+    /** Draws the next 90 minutes of the object's ground track on the globe. */
+    private fun showTrack(index: Int) {
+        val source = repository.objects.getOrNull(index) ?: return
+        Thread {
+            val points = FloatArray(TRACK_STEPS * 3)
+            val r = DoubleArray(3)
+            val v = DoubleArray(3)
+            // A private element set, so the propagation thread is not disturbed.
+            val tle = try { sgp4.TLE(source.tle.line1, source.tle.line2) } catch (e: Exception) { return@Thread }
+            val start = System.currentTimeMillis()
+            for (k in 0 until TRACK_STEPS) {
+                val at = start + k * 60_000L
+                val tsince = (at - source.epochMs) / 60000.0
+                tle.elsetRec.error = 0
+                sgp4.SGP4.sgp4(tle.elsetRec, tsince, r, v)
+                OrbitMath.temeToRender(r, OrbitMath.gmst(at), points, k * 3)
+            }
+            runOnUiThread { renderer.setTrack(points) }
+        }.start()
+    }
+
     // ----------------------------------------------------------------- detail
 
     private fun showDetail(index: Int) {
@@ -417,5 +610,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PREFS = "settings"
         private const val KEY_THEME = "theme"
+        private const val REQUEST_LOCATION = 42
+        private const val MAX_OVERHEAD = 12
+        private const val TRACK_STEPS = 91
     }
 }
