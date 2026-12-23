@@ -33,5 +33,15 @@
     <string name="d_latitude">अक्षांश</string>
     <string name="d_longitude">देशांतर</string>
 
-    <string name="credit">लाइव स्थितियाँ: CelesTrak GP एलिमेंट से SGP4 गणना, धरती के सापेक्ष निर्देशांक में। धरती की तस्वीर: NASA Blue Marble (three.js के ज़रिए)।</string>
+    <string name="credit">
+    <string name="btn_colors">रंग</string>
+    <string name="zoom_in">ज़ूम इन</string>
+    <string name="zoom_out">ज़ूम आउट</string>
+    <string name="theme_title">ऐप का रंग</string>
+    <string name="theme_dark">डार्क</string>
+    <string name="theme_light">लाइट</string>
+    <string name="theme_blue">नीला</string>
+    <string name="theme_green">हरा</string>
+    <string name="live_title">लाइव</string>
+    <string name="detail_live_note">लाइव वैल्यू हर सेकंड अपडेट होती हैं</string>लाइव स्थितियाँ: CelesTrak GP एलिमेंट से SGP4 गणना, धरती के सापेक्ष निर्देशांक में। धरती की तस्वीर: NASA Blue Marble (three.js के ज़रिए)।</string>
 </resources>

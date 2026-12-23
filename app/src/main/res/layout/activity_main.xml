@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#05070F">
@@ -11,6 +12,7 @@
         android:layout_height="match_parent" />
 
     <LinearLayout
+        android:id="@+id/topBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -27,6 +29,7 @@
             android:gravity="center_vertical">
 
             <TextView
+                android:id="@+id/brandIcon"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="✦"
@@ -34,6 +37,7 @@
                 android:textSize="20sp" />
 
             <TextView
+                android:id="@+id/headerTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -48,12 +52,27 @@
                 android:id="@+id/status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:text="@string/status_live"
                 android:textColor="#48E0B2"
                 android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnColors"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/btn_colors"
+                android:textAllCaps="false"
+                android:textSize="10sp"
+                app:backgroundTint="@null"
+                app:strokeWidth="0dp" />
         </LinearLayout>
 
         <TextView
+            android:id="@+id/headerSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
@@ -73,18 +92,56 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/zoomBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="14dp"
+        android:orientation="vertical">
+
+        <Button
+            android:id="@+id/btnZoomIn"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:contentDescription="@string/zoom_in"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="+"
+            android:textSize="22sp"
+            app:backgroundTint="@null"
+            app:strokeWidth="0dp" />
+
+        <Button
+            android:id="@+id/btnZoomOut"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:contentDescription="@string/zoom_out"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="−"
+            android:textSize="22sp"
+            app:backgroundTint="@null"
+            app:strokeWidth="0dp" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/errorCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginStart="28dp"
         android:layout_marginEnd="28dp"
-        android:background="@drawable/error_card"
         android:orientation="vertical"
         android:padding="20dp"
         android:visibility="gone">
 
         <TextView
+            android:id="@+id/errorTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/error_title"
@@ -111,9 +168,9 @@
             android:paddingEnd="22dp"
             android:text="@string/retry"
             android:textAllCaps="false"
-            android:textColor="#04121F"
             android:textSize="13sp"
-            app:backgroundTint="#00D4FF" />
+            app:backgroundTint="@null"
+            app:strokeWidth="0dp" />
     </LinearLayout>
 
     <TextView

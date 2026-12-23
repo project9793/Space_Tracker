@@ -1,6 +1,7 @@
 package com.spacetracker.threed
 
 import android.annotation.SuppressLint
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,6 +11,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -23,17 +25,39 @@ import java.util.TimeZone
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var root: FrameLayout
+    private lateinit var topBar: LinearLayout
     private lateinit var globeView: android.opengl.GLSurfaceView
     private lateinit var renderer: GlobeRenderer
     private lateinit var repository: SatelliteRepository
+    private lateinit var brandIcon: TextView
+    private lateinit var headerTitle: TextView
+    private lateinit var headerSubtitle: TextView
+    private lateinit var statusView: TextView
     private lateinit var countView: TextView
     private lateinit var hintView: TextView
     private lateinit var progress: ProgressBar
     private lateinit var errorCard: LinearLayout
+    private lateinit var errorTitle: TextView
     private lateinit var errorMessage: TextView
     private lateinit var chipAll: Button
     private lateinit var chipIss: Button
     private lateinit var chipStarlink: Button
+    private lateinit var btnColors: Button
+    private lateinit var btnRetry: Button
+    private lateinit var btnZoomIn: Button
+    private lateinit var btnZoomOut: Button
+
+    private var theme = AppTheme.DARK
+    private var palette = paletteFor(AppTheme.DARK)
+
+    // live detail sheet
+    private var sheetDialog: BottomSheetDialog? = null
+    private var sheetIndex = -1
+    private var liveSpeed: TextView? = null
+    private var liveAltitude: TextView? = null
+    private var liveLat: TextView? = null
+    private var liveLon: TextView? = null
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -46,6 +70,7 @@ class MainActivity : AppCompatActivity() {
                 hintView.visibility = View.VISIBLE
                 val suffix = if (repository.usingCache) " · " + getString(R.string.status_cached) else ""
                 countView.text = getString(R.string.objects_count, snap.count) + suffix
+                updateLiveSheet(snap)
             }
             handler.postDelayed(this, 1000L)
         }
@@ -57,15 +82,26 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        root = findViewById(R.id.root)
+        topBar = findViewById(R.id.topBar)
         globeView = findViewById(R.id.globe)
+        brandIcon = findViewById(R.id.brandIcon)
+        headerTitle = findViewById(R.id.headerTitle)
+        headerSubtitle = findViewById(R.id.headerSubtitle)
+        statusView = findViewById(R.id.status)
         countView = findViewById(R.id.count)
         hintView = findViewById(R.id.hint)
         progress = findViewById(R.id.progress)
         errorCard = findViewById(R.id.errorCard)
+        errorTitle = findViewById(R.id.errorTitle)
         errorMessage = findViewById(R.id.errorMessage)
         chipAll = findViewById(R.id.chipAll)
         chipIss = findViewById(R.id.chipIss)
         chipStarlink = findViewById(R.id.chipStarlink)
+        btnColors = findViewById(R.id.btnColors)
+        btnRetry = findViewById(R.id.btnRetry)
+        btnZoomIn = findViewById(R.id.btnZoomIn)
+        btnZoomOut = findViewById(R.id.btnZoomOut)
 
         renderer = GlobeRenderer(this)
         globeView.setEGLContextClientVersion(2)
@@ -105,13 +141,107 @@ class MainActivity : AppCompatActivity() {
         chipAll.setOnClickListener { applyFilter(GlobeRenderer.FILTER_ALL) }
         chipIss.setOnClickListener { applyFilter(GlobeRenderer.FILTER_ISS) }
         chipStarlink.setOnClickListener { applyFilter(GlobeRenderer.FILTER_STARLINK) }
-        applyFilter(GlobeRenderer.FILTER_ALL)
+        btnRetry.setOnClickListener { startLoad() }
+        btnColors.setOnClickListener { showThemePicker() }
+        btnZoomIn.setOnClickListener { renderer.distance = (renderer.distance * 0.78f).coerceIn(1.25f, 14f) }
+        btnZoomOut.setOnClickListener { renderer.distance = (renderer.distance * 1.28f).coerceIn(1.25f, 14f) }
 
-        findViewById<Button>(R.id.btnRetry).setOnClickListener { startLoad() }
+        theme = AppTheme.fromKey(getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_THEME, AppTheme.DARK.key))
+        applyPalette(theme)
+        applyFilter(GlobeRenderer.FILTER_ALL)
 
         repository = SatelliteRepository(this)
         startLoad()
     }
+
+    // ------------------------------------------------------------------ theme
+
+    private fun applyPalette(theme: AppTheme) {
+        this.theme = theme
+        palette = paletteFor(theme)
+        renderer.applyPalette(palette)
+
+        root.setBackgroundColor(palette.space)
+        topBar.background = rounded(palette.surface, 0, 0)
+        brandIcon.setTextColor(palette.accent)
+        headerTitle.setTextColor(palette.textPrimary)
+        headerSubtitle.setTextColor(palette.textSecondary)
+        countView.setTextColor(palette.accent)
+        statusView.setTextColor(palette.accent)
+        hintView.setTextColor(palette.textSecondary)
+        errorTitle.setTextColor(palette.textPrimary)
+        errorMessage.setTextColor(palette.textSecondary)
+        errorCard.background = rounded(palette.surfaceAlt, palette.stroke, 18)
+        btnRetry.background = rounded(palette.accent, 0, 21)
+        btnRetry.setTextColor(palette.onAccent)
+        btnZoomIn.background = rounded(palette.surfaceAlt, palette.stroke, 23)
+        btnZoomOut.background = rounded(palette.surfaceAlt, palette.stroke, 23)
+        btnZoomIn.setTextColor(palette.accent)
+        btnZoomOut.setTextColor(palette.accent)
+        btnColors.background = rounded(palette.surfaceAlt, palette.stroke, 17)
+        btnColors.setTextColor(palette.textPrimary)
+        applyFilter(renderer.filter)
+    }
+
+    private fun showThemePicker() {
+        val dialog = BottomSheetDialog(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(24))
+            background = rounded(palette.surface, 0, 0)
+        }
+        val title = TextView(this).apply {
+            text = getString(R.string.theme_title)
+            setTextColor(palette.textPrimary)
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        container.addView(title)
+
+        val names = mapOf(
+            AppTheme.DARK to R.string.theme_dark,
+            AppTheme.LIGHT to R.string.theme_light,
+            AppTheme.BLUE to R.string.theme_blue,
+            AppTheme.GREEN to R.string.theme_green
+        )
+        for (option in AppTheme.entries) {
+            val optionPalette = paletteFor(option)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(14), 0, dp(14))
+            }
+            val swatch = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+                background = rounded(optionPalette.accent, 0, 11)
+            }
+            val label = TextView(this).apply {
+                text = getString(names[option] ?: R.string.theme_dark)
+                setTextColor(palette.textPrimary)
+                textSize = 14f
+                setPadding(dp(14), 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val tick = TextView(this).apply {
+                text = if (option == theme) "✓" else ""
+                setTextColor(palette.accent)
+                textSize = 16f
+            }
+            row.addView(swatch)
+            row.addView(label)
+            row.addView(tick)
+            row.setOnClickListener {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_THEME, option.key).apply()
+                applyPalette(option)
+                dialog.dismiss()
+            }
+            container.addView(row)
+        }
+        dialog.setContentView(container)
+        dialog.show()
+    }
+
+    // ------------------------------------------------------------------- data
 
     private fun startLoad() {
         errorCard.visibility = View.GONE
@@ -145,8 +275,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun styleChip(chip: Button, active: Boolean) {
-        chip.setBackgroundResource(if (active) R.drawable.chip_on else R.drawable.chip_off)
-        chip.setTextColor(if (active) 0xFF04121F.toInt() else 0xFFC5D4F5.toInt())
+        chip.background = if (active) {
+            rounded(palette.accent, 0, 21)
+        } else {
+            rounded(palette.surfaceAlt, palette.stroke, 21)
+        }
+        chip.setTextColor(if (active) palette.onAccent else palette.textSecondary)
     }
 
     override fun onResume() {
@@ -167,20 +301,32 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
     }
 
+    // ----------------------------------------------------------------- detail
+
     private fun showDetail(index: Int) {
         val list = repository.objects
         if (index < 0 || index >= list.size) return
         val o = list[index]
         renderer.selected = index
+        sheetIndex = index
+        liveSpeed = null
+        liveAltitude = null
+        liveLat = null
+        liveLon = null
 
         val dialog = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_detail, null)
-        view.findViewById<TextView>(R.id.detailName).text = o.name
-        view.findViewById<TextView>(R.id.detailSubtitle).text = getString(
-            R.string.detail_subtitle,
-            o.intlDesignator.ifEmpty { "—" },
-            o.type
-        )
+        val sheetRoot = view.findViewById<LinearLayout>(R.id.sheetRoot)
+        sheetRoot.background = rounded(palette.surface, 0, 0)
+
+        view.findViewById<TextView>(R.id.detailName).apply {
+            text = o.name
+            setTextColor(palette.textPrimary)
+        }
+        view.findViewById<TextView>(R.id.detailSubtitle).apply {
+            text = getString(R.string.detail_subtitle, o.intlDesignator.ifEmpty { "—" }, o.type)
+            setTextColor(palette.textSecondary)
+        }
 
         val rows = view.findViewById<LinearLayout>(R.id.detailRows)
         rows.removeAllViews()
@@ -195,20 +341,46 @@ class MainActivity : AppCompatActivity() {
         addRow(rows, getString(R.string.d_inclination), String.format(Locale.US, "%.2f°", o.inclinationDeg))
         addRow(rows, getString(R.string.d_period), String.format(Locale.US, "%.1f min", o.periodMin))
 
-        val snap = repository.snapshot
-        if (snap != null && index < snap.count) {
-            addRow(rows, getString(R.string.d_altitude), String.format(Locale.US, "%.1f km", snap.geodetic[index * 3 + 2]))
-            addRow(rows, getString(R.string.d_velocity), String.format(Locale.US, "%.2f km/s", snap.speedKms[index]))
-            addRow(rows, getString(R.string.d_latitude), String.format(Locale.US, "%.3f°", snap.geodetic[index * 3]))
-            addRow(rows, getString(R.string.d_longitude), String.format(Locale.US, "%.3f°", snap.geodetic[index * 3 + 1]))
+        // live values, refreshed by the ticker
+        liveAltitude = addRow(rows, getString(R.string.d_altitude), "—", palette.accent)
+        liveSpeed = addRow(rows, getString(R.string.d_velocity), "—", palette.accent)
+        liveLat = addRow(rows, getString(R.string.d_latitude), "—")
+        liveLon = addRow(rows, getString(R.string.d_longitude), "—")
+
+        val note = TextView(this).apply {
+            text = getString(R.string.detail_live_note)
+            setTextColor(palette.textSecondary)
+            textSize = 10f
+            setPadding(0, dp(8), 0, 0)
         }
+        rows.addView(note)
+
+        val snap = repository.snapshot
+        if (snap != null) updateLiveSheet(snap)
 
         dialog.setContentView(view)
-        dialog.setOnDismissListener { renderer.selected = -1 }
+        dialog.setOnDismissListener {
+            renderer.selected = -1
+            sheetIndex = -1
+            liveSpeed = null
+            liveAltitude = null
+            liveLat = null
+            liveLon = null
+        }
+        sheetDialog = dialog
         dialog.show()
     }
 
-    private fun addRow(parent: LinearLayout, label: String, value: String) {
+    private fun updateLiveSheet(snap: SatSnapshot) {
+        val index = sheetIndex
+        if (index < 0 || index >= snap.count) return
+        liveAltitude?.text = String.format(Locale.US, "%.1f km", snap.geodetic[index * 3 + 2])
+        liveSpeed?.text = String.format(Locale.US, "%.2f km/s", snap.speedKms[index])
+        liveLat?.text = String.format(Locale.US, "%.3f°", snap.geodetic[index * 3])
+        liveLon?.text = String.format(Locale.US, "%.3f°", snap.geodetic[index * 3 + 1])
+    }
+
+    private fun addRow(parent: LinearLayout, label: String, value: String, valueColor: Int? = null): TextView {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -216,20 +388,34 @@ class MainActivity : AppCompatActivity() {
         }
         val labelView = TextView(this).apply {
             text = label
-            setTextColor(0xFF91A0BD.toInt())
+            setTextColor(palette.textSecondary)
             textSize = 12f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val valueView = TextView(this).apply {
             text = value
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(valueColor ?: palette.textPrimary)
             textSize = 13f
             gravity = Gravity.END
         }
         row.addView(labelView)
         row.addView(valueView)
         parent.addView(row)
+        return valueView
     }
 
+    private fun rounded(fill: Int, stroke: Int, radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(fill)
+            if (stroke != 0) setStroke(dp(1).coerceAtLeast(1), stroke)
+        }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val PREFS = "settings"
+        private const val KEY_THEME = "theme"
+    }
 }

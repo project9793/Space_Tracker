@@ -31,6 +31,24 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     @Volatile var filter: Int = FILTER_ALL
     @Volatile var selected: Int = -1
 
+    // ---- theme (set from the UI thread) ----
+    @Volatile private var spaceColor = floatArrayOf(0.016f, 0.027f, 0.059f)
+    @Volatile private var glowColor = floatArrayOf(0.18f, 0.55f, 1.0f)
+    @Volatile private var starColor = floatArrayOf(0.85f, 0.90f, 1.0f)
+    @Volatile private var lightTheme = false
+
+    fun applyPalette(palette: Palette) {
+        spaceColor = floatArrayOf(
+            ((palette.space shr 16) and 0xFF) / 255f,
+            ((palette.space shr 8) and 0xFF) / 255f,
+            (palette.space and 0xFF) / 255f
+        )
+        glowColor = palette.glow
+        starColor = palette.star
+        lightTheme = palette.light
+        appliedSelected = -2 // force the point colours to be rebuilt
+    }
+
     private val proj = FloatArray(16)
     private val viewM = FloatArray(16)
     private val mvp = FloatArray(16)
@@ -50,6 +68,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private var uGlowMvp = 0
     private var uGlowCam = 0
+    private var uGlowColor = 0
     private var aGlowPos = 0
     private var aGlowNormal = 0
 
@@ -138,6 +157,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         glowProgram = buildProgram(GLOW_VS, GLOW_FS)
         uGlowMvp = GLES20.glGetUniformLocation(glowProgram, "uMVP")
         uGlowCam = GLES20.glGetUniformLocation(glowProgram, "uCamPos")
+        uGlowColor = GLES20.glGetUniformLocation(glowProgram, "uColor")
         aGlowPos = GLES20.glGetAttribLocation(glowProgram, "aPos")
         aGlowNormal = GLES20.glGetAttribLocation(glowProgram, "aNormal")
 
@@ -162,6 +182,8 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         updateCamera()
         refreshSatelliteBuffers()
 
+        val bg = spaceColor
+        GLES20.glClearColor(bg[0], bg[1], bg[2], 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
         drawStars()
@@ -236,20 +258,32 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         satColorVbo = upload(satColorVbo, colors)
     }
 
-    private fun colorFor(o: SatObject, isSelected: Boolean): FloatArray = when {
-        isSelected -> floatArrayOf(0.10f, 0.95f, 0.62f)
-        o.isIss -> floatArrayOf(1.00f, 0.86f, 0.35f)
-        o.type.contains("PAYLOAD", true) -> floatArrayOf(0.45f, 0.80f, 1.00f)
-        o.type.contains("ROCKET", true) -> floatArrayOf(1.00f, 0.62f, 0.36f)
-        o.type.contains("DEBRIS", true) -> floatArrayOf(0.58f, 0.62f, 0.74f)
-        else -> floatArrayOf(0.80f, 0.87f, 1.00f)
+    private fun colorFor(o: SatObject, isSelected: Boolean): FloatArray {
+        if (lightTheme) {
+            return when {
+                isSelected -> floatArrayOf(0.00f, 0.55f, 0.35f)
+                o.isIss -> floatArrayOf(0.72f, 0.42f, 0.00f)
+                o.type.contains("PAYLOAD", true) -> floatArrayOf(0.05f, 0.28f, 0.60f)
+                o.type.contains("ROCKET", true) -> floatArrayOf(0.60f, 0.25f, 0.05f)
+                o.type.contains("DEBRIS", true) -> floatArrayOf(0.28f, 0.32f, 0.40f)
+                else -> floatArrayOf(0.15f, 0.35f, 0.62f)
+            }
+        }
+        return when {
+            isSelected -> floatArrayOf(0.10f, 0.95f, 0.62f)
+            o.isIss -> floatArrayOf(1.00f, 0.86f, 0.35f)
+            o.type.contains("PAYLOAD", true) -> floatArrayOf(0.45f, 0.80f, 1.00f)
+            o.type.contains("ROCKET", true) -> floatArrayOf(1.00f, 0.62f, 0.36f)
+            o.type.contains("DEBRIS", true) -> floatArrayOf(0.58f, 0.62f, 0.74f)
+            else -> floatArrayOf(0.80f, 0.87f, 1.00f)
+        }
     }
 
     private fun drawSatellites() {
         if (satCount == 0) return
         GLES20.glUseProgram(pointProgram)
         GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
-        GLES20.glUniform1f(uPointSize, 3.2f * densityScale)
+        GLES20.glUniform1f(uPointSize, (if (lightTheme) 3.6f else 3.2f) * densityScale)
 
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, satVbo)
         GLES20.glEnableVertexAttribArray(aPointPos)
@@ -288,6 +322,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES20.glUseProgram(glowProgram)
         GLES20.glUniformMatrix4fv(uGlowMvp, 1, false, mvp, 0)
         GLES20.glUniform3f(uGlowCam, eye[0], eye[1], eye[2])
+        GLES20.glUniform3f(uGlowColor, glowColor[0], glowColor[1], glowColor[2])
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
         GLES20.glDepthMask(false)
@@ -316,7 +351,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES20.glEnableVertexAttribArray(aPointPos)
         GLES20.glVertexAttribPointer(aPointPos, 3, GLES20.GL_FLOAT, false, 0, 0)
         GLES20.glDisableVertexAttribArray(aPointColor)
-        GLES20.glVertexAttrib3f(aPointColor, 0.85f, 0.90f, 1.0f)
+        GLES20.glVertexAttrib3f(aPointColor, starColor[0], starColor[1], starColor[2])
 
         GLES20.glDrawArrays(GLES20.GL_POINTS, 0, starCount)
 
@@ -548,13 +583,14 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         private const val GLOW_FS = """
             precision mediump float;
             uniform vec3 uCamPos;
+            uniform vec3 uColor;
             varying vec3 vNormal;
             varying vec3 vWorld;
             void main() {
                 vec3 n = normalize(vNormal);
                 vec3 viewDir = normalize(uCamPos - vWorld);
                 float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 2.2);
-                gl_FragColor = vec4(0.18, 0.55, 1.0, rim * 0.55);
+                gl_FragColor = vec4(uColor, rim * 0.55);
             }
         """
 
