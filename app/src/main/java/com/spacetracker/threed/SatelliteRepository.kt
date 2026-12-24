@@ -121,6 +121,7 @@ class SatelliteRepository(private val context: Context) {
         } finally {
             conn.disconnect()
         }
+    }
 
     private fun readCache(): List<SatObject> = try {
         if (!cacheFile.exists()) emptyList() else parseTle(cacheFile.readText())
@@ -149,6 +150,7 @@ class SatelliteRepository(private val context: Context) {
             } else {
                 i++
             }
+        }
         return out
     }
 
@@ -216,6 +218,7 @@ class SatelliteRepository(private val context: Context) {
                             render[i * 3 + 1] = -1f
                             speed[i] = -1f
                         }
+                    }
                     snapshot = SatSnapshot(n, render, geo, speed)
                 }
                 val spent = System.currentTimeMillis() - started
@@ -238,3 +241,4 @@ class SatelliteRepository(private val context: Context) {
         private const val CACHE_TTL_MS = 2L * 60L * 60L * 1000L
         private const val RETRY_COOLDOWN_MS = 20000L
     }
+}
