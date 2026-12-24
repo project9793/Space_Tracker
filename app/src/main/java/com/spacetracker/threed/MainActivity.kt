@@ -368,7 +368,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onLocationReady() {
-        val cached = locationHelper.lastKnown()
+        // Only trust a recent cached fix; an old one can be from another city.
+        val raw = locationHelper.lastKnown()
+        val cached = if (raw != null && System.currentTimeMillis() - raw.time < 10 * 60 * 1000L) raw else null
         if (cached != null) {
             applyObserver(cached.latitude, cached.longitude, cached.altitude / 1000.0, cached.accuracy)
         } else {
