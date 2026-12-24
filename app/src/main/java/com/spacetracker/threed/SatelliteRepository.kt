@@ -37,14 +37,38 @@ class SatelliteRepository(private val context: Context) {
     private var worker: Thread? = null
     @Volatile private var running = false
     @Volatile private var loading = false
+    @Volatile private var lastAttemptMs = 0L
 
     private val cacheFile: File by lazy { File(context.cacheDir, "catalog.tle") }
 
-    /** Downloads the catalogue (falling back to the cache) and starts propagation. */
+    /** CelesTrak only publishes new GP data every 2 hours and rejects extra downloads. */
+    private fun cacheIsFresh(): Boolean =
+        cacheFile.exists() && (System.currentTimeMillis() - cacheFile.lastModified()) < CACHE_TTL_MS
+
+    /** Uses the cached catalogue while it is fresh, otherwise downloads it once. */
     fun load(onReady: (Int) -> Unit, onError: (String) -> Unit) {
         if (loading) return
+        // Do not hammer CelesTrak: after a failure wait a little before trying again.
+        val now = System.currentTimeMillis()
+        if (now - lastAttemptMs < RETRY_COOLDOWN_MS && lastError != null) {
+            onError(lastError ?: "network error")
+            return
+        }
+        lastAttemptMs = now
         loading = true
         Thread {
+            // CelesTrak serves new elements every 2 hours; re-downloading sooner
+            // earns an HTTP 403, so a fresh cache is used without any network call.
+            val cached = readCache()
+            if (cached.isNotEmpty() && cacheIsFresh()) {
+                objects = cached
+                usingCache = true
+                lastError = null
+                loading = false
+                onReady(cached.size)
+                startPropagation()
+                return@Thread
+            }
             try {
                 val text = fetch()
                 val parsed = parseTle(text)
@@ -57,7 +81,6 @@ class SatelliteRepository(private val context: Context) {
             } catch (e: Exception) {
                 Log.w(TAG, "catalogue fetch failed: ${e.message}")
                 lastError = e.message ?: "network error"
-                val cached = readCache()
                 if (cached.isEmpty()) {
                     onError(lastError ?: "network error")
                     loading = false
@@ -78,11 +101,22 @@ class SatelliteRepository(private val context: Context) {
             connectTimeout = 20000
             readTimeout = 45000
             requestMethod = "GET"
-            setRequestProperty("User-Agent", "SpaceTracker3D/2.0 (Android)")
+            setRequestProperty("User-Agent", "SpaceTracker3D/2.3 (Android; orbit tracker app)")
+            setRequestProperty("Accept", "text/plain")
         }
         try {
             val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code")
+            if (code != HttpURLConnection.HTTP_OK) {
+                // CelesTrak explains 403s in the response body ("GP data has not
+                // updated since your last successful download ...").
+                val body = try {
+                    conn.errorStream?.bufferedReader()?.use { it.readText() }
+                } catch (e: Exception) {
+                    null
+                }
+                val detail = body?.trim()?.replace(Regex("\\s+"), " ")?.take(260)
+                throw IOException(if (detail.isNullOrEmpty()) "HTTP $code" else "HTTP $code — $detail")
+            }
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
@@ -204,5 +238,7 @@ class SatelliteRepository(private val context: Context) {
         private const val TAG = "SatelliteRepository"
         private const val FEED = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=TLE"
         private const val PROPAGATION_PERIOD_MS = 1000L
+        private const val CACHE_TTL_MS = 2L * 60L * 60L * 1000L
+        private const val RETRY_COOLDOWN_MS = 20000L
     }
 }

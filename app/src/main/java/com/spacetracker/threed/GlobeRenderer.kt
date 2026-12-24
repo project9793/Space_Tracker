@@ -66,7 +66,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     /** Rotates the camera so the given ground point faces the viewer. */
-    fun flyTo(latDeg: Double, lonDeg: Double, newDistance: Float = 2.9f) {
+    fun flyTo(latDeg: Double, lonDeg: Double, newDistance: Float = 3.2f) {
         yaw = Math.toRadians(lonDeg).toFloat()
         pitch = Math.toRadians(latDeg).toFloat().coerceIn(-1.45f, 1.45f)
         distance = newDistance
