@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private var overheadRows: LinearLayout? = null
     private var overheadOrder: List<Int> = emptyList()
     private var permissionAsked = false
+    private var cancelFix: (() -> Unit)? = null
 
     private var theme = AppTheme.DARK
     private var palette = paletteFor(AppTheme.DARK)
@@ -324,6 +325,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        cancelFix?.invoke()
         repository.stop()
         handler.removeCallbacksAndMessages(null)
     }
@@ -372,7 +374,12 @@ class MainActivity : AppCompatActivity() {
         } else {
             countView.text = getString(R.string.location_waiting)
         }
-        locationHelper.requestFix(15000L) { location ->
+        if (!locationHelper.locationServicesEnabled()) {
+            showMessage(getString(R.string.location_services_off))
+            return
+        }
+        cancelFix?.invoke()
+        cancelFix = locationHelper.requestFix(30000L) { location ->
             if (location != null) {
                 applyObserver(location.latitude, location.longitude, location.altitude / 1000.0)
             } else if (cached == null) {
@@ -382,6 +389,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyObserver(lat: Double, lon: Double, altKm: Double) {
+        errorCard.visibility = View.GONE
         observerLat = lat
         observerLon = lon
         observerAltKm = altKm

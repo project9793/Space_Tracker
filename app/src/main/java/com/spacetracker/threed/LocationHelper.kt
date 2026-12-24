@@ -6,9 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.Bundle
-import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
@@ -24,6 +22,17 @@ class LocationHelper(private val context: Context) {
     private fun manager(): LocationManager? =
         context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
+    /** True when GPS or network location is switched on in the system settings. */
+    fun locationServicesEnabled(): Boolean {
+        val lm = manager() ?: return false
+        return try {
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** Newest cached fix across providers, or null when the device has none yet. */
     fun lastKnown(): Location? {
         val lm = manager() ?: return null
@@ -37,14 +46,15 @@ class LocationHelper(private val context: Context) {
     }
 
     /**
-     * Requests one fresh fix from every enabled provider and answers exactly once,
-     * on the main thread. [onFix] gets null when no fix arrived within [timeoutMs].
+     * Listens to every enabled provider until the first fix arrives or [timeoutMs]
+     * passes. [onFix] is called exactly once, on the main thread, with null on timeout.
+     * Returns a function that cancels the request.
      */
-    fun requestFix(timeoutMs: Long = 15000L, onFix: (Location?) -> Unit) {
+    fun requestFix(timeoutMs: Long = 30000L, onFix: (Location?) -> Unit): () -> Unit {
         val lm = manager()
         if (lm == null) {
             onFix(null)
-            return
+            return {}
         }
         val providers = try {
             lm.getProviders(true).filter {
@@ -57,52 +67,48 @@ class LocationHelper(private val context: Context) {
         }
         if (providers.isEmpty()) {
             onFix(null)
-            return
+            return {}
         }
 
         val handler = Handler(Looper.getMainLooper())
         val delivered = AtomicBoolean(false)
+        val listeners = ArrayList<Pair<String, LocationListener>>()
+
+        fun stopListening() {
+            for ((provider, listener) in listeners) {
+                try { lm.removeUpdates(listener) } catch (_: Exception) {}
+            }
+            listeners.clear()
+            handler.removeCallbacksAndMessages(null)
+        }
 
         fun deliver(location: Location?) {
             if (delivered.compareAndSet(false, true)) {
-                handler.removeCallbacksAndMessages(null)
+                stopListening()
                 onFix(location)
             }
         }
 
-        handler.postDelayed({ deliver(null) }, timeoutMs)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val signal = CancellationSignal()
-            handler.postDelayed({ signal.cancel() }, timeoutMs)
-            for (provider in providers) {
-                try {
-                    lm.getCurrentLocation(provider, signal, ContextCompat.getMainExecutor(context)) { location ->
-                        if (location != null) deliver(location)
-                    }
-                } catch (e: SecurityException) {
-                    // keep trying the other providers
+        for (provider in providers) {
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    deliver(location)
                 }
+
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+                @Deprecated("Required by LocationListener")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             }
-        } else {
-            for (provider in providers) {
-                val listener = object : LocationListener {
-                    override fun onLocationChanged(location: Location) {
-                        try { lm.removeUpdates(this) } catch (_: SecurityException) {}
-                        deliver(location)
-                    }
-
-                    override fun onProviderEnabled(provider: String) {}
-                    override fun onProviderDisabled(provider: String) {}
-                    @Deprecated("Required by LocationListener")
-                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-                }
-                try {
-                    lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
-                } catch (e: SecurityException) {
-                    // keep trying the other providers
-                }
+            try {
+                lm.requestLocationUpdates(provider, 1000L, 0f, listener, Looper.getMainLooper())
+                listeners.add(provider to listener)
+            } catch (e: SecurityException) {
+                // keep trying the other providers
             }
         }
+
+        handler.postDelayed({ deliver(null) }, timeoutMs)
+        return { stopListening() }
     }
 }
