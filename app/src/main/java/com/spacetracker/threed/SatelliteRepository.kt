@@ -38,6 +38,7 @@ class SatelliteRepository(private val context: Context) {
     @Volatile private var running = false
     @Volatile private var loading = false
     @Volatile private var lastAttemptMs = 0L
+    @Volatile private var lastAttemptMs = 0L
 
     private val cacheFile: File by lazy { File(context.cacheDir, "catalog.tle") }
 
@@ -239,6 +240,7 @@ class SatelliteRepository(private val context: Context) {
         private const val FEED = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=TLE"
         private const val PROPAGATION_PERIOD_MS = 1000L
         private const val CACHE_TTL_MS = 2L * 60L * 60L * 1000L
+        private const val RETRY_COOLDOWN_MS = 20000L
         private const val RETRY_COOLDOWN_MS = 20000L
     }
 }
