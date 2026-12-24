@@ -73,6 +73,7 @@ class LocationHelper(private val context: Context) {
         val handler = Handler(Looper.getMainLooper())
         val delivered = AtomicBoolean(false)
         val listeners = ArrayList<Pair<String, LocationListener>>()
+        var best: Location? = null
 
         fun stopListening() {
             for ((provider, listener) in listeners) {
@@ -89,10 +90,17 @@ class LocationHelper(private val context: Context) {
             }
         }
 
+        fun consider(location: Location) {
+            val current = best
+            if (current == null || location.accuracy < current.accuracy) best = location
+            // Good enough to stop: a GPS-quality fix.
+            if (location.hasAccuracy() && location.accuracy <= 30f) deliver(best)
+        }
+
         for (provider in providers) {
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
-                    deliver(location)
+                    consider(location)
                 }
 
                 override fun onProviderEnabled(provider: String) {}
@@ -108,7 +116,8 @@ class LocationHelper(private val context: Context) {
             }
         }
 
-        handler.postDelayed({ deliver(null) }, timeoutMs)
+        // On timeout hand back the best fix collected so far (or null).
+        handler.postDelayed({ deliver(best) }, timeoutMs)
         return { stopListening() }
     }
 }

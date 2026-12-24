@@ -370,7 +370,7 @@ class MainActivity : AppCompatActivity() {
     private fun onLocationReady() {
         val cached = locationHelper.lastKnown()
         if (cached != null) {
-            applyObserver(cached.latitude, cached.longitude, cached.altitude / 1000.0)
+            applyObserver(cached.latitude, cached.longitude, cached.altitude / 1000.0, cached.accuracy)
         } else {
             countView.text = getString(R.string.location_waiting)
         }
@@ -381,25 +381,26 @@ class MainActivity : AppCompatActivity() {
         cancelFix?.invoke()
         cancelFix = locationHelper.requestFix(30000L) { location ->
             if (location != null) {
-                applyObserver(location.latitude, location.longitude, location.altitude / 1000.0)
+                applyObserver(location.latitude, location.longitude, location.altitude / 1000.0, location.accuracy)
             } else if (cached == null) {
                 showMessage(getString(R.string.location_unavailable))
             }
         }
     }
 
-    private fun applyObserver(lat: Double, lon: Double, altKm: Double) {
+    private fun applyObserver(lat: Double, lon: Double, altKm: Double, accuracyM: Float = 0f) {
         errorCard.visibility = View.GONE
         observerLat = lat
         observerLon = lon
         observerAltKm = altKm
         renderer.flyTo(lat, lon)
         renderer.setObserver(lat, lon, altKm)
+        val accuracy = if (accuracyM > 0f) " · ±" + String.format(Locale.US, "%.0f", accuracyM) + " m" else ""
         countView.text = getString(
             R.string.observer_position,
             String.format(Locale.US, "%.2f°", lat),
             String.format(Locale.US, "%.2f°", lon)
-        )
+        ) + accuracy
         repository.snapshot?.let { updateOverhead(it) }
     }
 
