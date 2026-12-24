@@ -93,6 +93,12 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         distance = newDistance
     }
 
+    private val proj = FloatArray(16)
+    private val viewM = FloatArray(16)
+    private val mvp = FloatArray(16)
+    private val mvpNoModel = FloatArray(16)
+    private val eye = FloatArray(3)
+
     private var earthProgram = 0
     private var glowProgram = 0
     private var pointProgram = 0
