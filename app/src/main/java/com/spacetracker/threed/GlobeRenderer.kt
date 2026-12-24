@@ -24,9 +24,10 @@ import kotlin.math.sin
 class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     // ---- camera (touched from the UI thread) ----
-    @Volatile var yaw = 0.55f
-    @Volatile var pitch = 0.32f
     @Volatile var distance = 3.5f
+
+    /** Free trackball rotation of the whole scene (identity = lon 0, lat 0 facing us). */
+    @Volatile private var rot: FloatArray = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
 
     @Volatile var filter: Int = FILTER_ALL
     @Volatile var selected: Int = -1
@@ -65,34 +66,32 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         )
     }
 
-    /** Rotates the camera so the given ground point faces the viewer. */
+    /** Spins the globe freely: horizontal drag turns around Y, vertical drag around X. */
+    fun rotateBy(dx: Float, dy: Float) {
+        val degrees = 180f / Math.PI.toFloat()
+        val ry = FloatArray(16)
+        val rx = FloatArray(16)
+        val combined = FloatArray(16)
+        val out = FloatArray(16)
+        Matrix.setRotateM(ry, 0, dx * ROTATE_RADIANS_PER_PIXEL * degrees, 0f, 1f, 0f)
+        Matrix.setRotateM(rx, 0, dy * ROTATE_RADIANS_PER_PIXEL * degrees, 1f, 0f, 0f)
+        Matrix.multiplyMM(combined, 0, rx, 0, ry, 0)
+        Matrix.multiplyMM(out, 0, combined, 0, rot, 0)
+        rot = out
+    }
+
+    /** Turns the globe so the given ground point faces the viewer. */
     fun flyTo(latDeg: Double, lonDeg: Double, newDistance: Float = 3.2f) {
-        yaw = Math.toRadians(lonDeg).toFloat()
-        pitch = Math.toRadians(latDeg).toFloat().coerceIn(-1.45f, 1.45f)
+        val degrees = 180f / Math.PI.toFloat()
+        val ry = FloatArray(16)
+        val rx = FloatArray(16)
+        val out = FloatArray(16)
+        Matrix.setRotateM(ry, 0, -lonDeg.toFloat() * degrees, 0f, 1f, 0f)
+        Matrix.setRotateM(rx, 0, latDeg.toFloat() * degrees, 1f, 0f, 0f)
+        Matrix.multiplyMM(out, 0, rx, 0, ry, 0)
+        rot = out
         distance = newDistance
     }
-
-    fun applyPalette(palette: Palette) {
-        spaceColor = floatArrayOf(
-            ((palette.space shr 16) and 0xFF) / 255f,
-            ((palette.space shr 8) and 0xFF) / 255f,
-            (palette.space and 0xFF) / 255f
-        )
-        glowColor = palette.glow
-        starColor = palette.star
-        accentColor = floatArrayOf(
-            ((palette.accent shr 16) and 0xFF) / 255f,
-            ((palette.accent shr 8) and 0xFF) / 255f,
-            (palette.accent and 0xFF) / 255f
-        )
-        lightTheme = palette.light
-        appliedSelected = -2 // force the point colours to be rebuilt
-    }
-
-    private val proj = FloatArray(16)
-    private val viewM = FloatArray(16)
-    private val mvp = FloatArray(16)
-    private val eye = FloatArray(3)
 
     private var earthProgram = 0
     private var glowProgram = 0
@@ -240,12 +239,12 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun updateCamera() {
         val aspect = width.toFloat() / height.toFloat()
         Matrix.perspectiveM(proj, 0, 45f, aspect, 0.05f, 200f)
-        val cp = cos(pitch)
-        eye[0] = distance * cp * sin(yaw)
-        eye[1] = distance * sin(pitch)
-        eye[2] = distance * cp * cos(yaw)
-        Matrix.setLookAtM(viewM, 0, eye[0], eye[1], eye[2], 0f, 0f, 0f, 0f, 1f, 0f)
-        Matrix.multiplyMM(mvp, 0, proj, 0, viewM, 0)
+        eye[0] = 0f
+        eye[1] = 0f
+        eye[2] = distance
+        Matrix.setLookAtM(viewM, 0, 0f, 0f, distance, 0f, 0f, 0f, 0f, 1f, 0f)
+        Matrix.multiplyMM(mvpNoModel, 0, proj, 0, viewM, 0)
+        Matrix.multiplyMM(mvp, 0, mvpNoModel, 0, rot, 0)
     }
 
     // ------------------------------------------------------- satellite points
@@ -430,7 +429,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun drawStars() {
         if (starCount == 0) return
         GLES20.glUseProgram(pointProgram)
-        GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
+        GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvpNoModel, 0)
         GLES20.glUniform1f(uPointSize, 1.6f * densityScale)
         GLES20.glDepthMask(false)
 
@@ -613,6 +612,8 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     companion object {
+        private const val ROTATE_RADIANS_PER_PIXEL = 0.004f
+
         const val FILTER_ALL = 0
         const val FILTER_ISS = 1
         const val FILTER_STARLINK = 2

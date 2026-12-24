@@ -188,19 +188,21 @@
             app:strokeWidth="0dp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/hint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+    <Button
+        android:id="@+id/btnOverhead"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="86dp"
-        android:gravity="center"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:text="@string/hint_gesture"
-        android:textColor="#7C8AA6"
-        android:textSize="10sp"
-        android:visibility="gone" />
+        android:layout_marginBottom="78dp"
+        android:minWidth="0dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:text="@string/overhead_button_zero"
+        android:textAllCaps="false"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:backgroundTint="@null"
+        app:strokeWidth="0dp" />
 
     <LinearLayout
         android:layout_width="wrap_content"

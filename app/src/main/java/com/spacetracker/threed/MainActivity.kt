@@ -38,7 +38,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var headerSubtitle: TextView
     private lateinit var statusView: TextView
     private lateinit var countView: TextView
-    private lateinit var hintView: TextView
     private lateinit var progress: ProgressBar
     private lateinit var errorCard: LinearLayout
     private lateinit var errorTitle: TextView
@@ -51,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnZoomIn: Button
     private lateinit var btnZoomOut: Button
     private lateinit var btnLocation: Button
+    private lateinit var btnOverhead: Button
 
     private lateinit var locationHelper: LocationHelper
     private var observerLat: Double? = null
@@ -82,7 +82,6 @@ class MainActivity : AppCompatActivity() {
             val snap = repository.snapshot
             if (snap != null) {
                 progress.visibility = View.GONE
-                hintView.visibility = View.VISIBLE
                 val suffix = if (repository.usingCache) " · " + getString(R.string.status_cached) else ""
                 countView.text = getString(R.string.objects_count, snap.count) + suffix
                 updateLiveSheet(snap)
@@ -106,7 +105,6 @@ class MainActivity : AppCompatActivity() {
         headerSubtitle = findViewById(R.id.headerSubtitle)
         statusView = findViewById(R.id.status)
         countView = findViewById(R.id.count)
-        hintView = findViewById(R.id.hint)
         progress = findViewById(R.id.progress)
         errorCard = findViewById(R.id.errorCard)
         errorTitle = findViewById(R.id.errorTitle)
@@ -119,6 +117,7 @@ class MainActivity : AppCompatActivity() {
         btnZoomIn = findViewById(R.id.btnZoomIn)
         btnZoomOut = findViewById(R.id.btnZoomOut)
         btnLocation = findViewById(R.id.btnLocation)
+        btnOverhead = findViewById(R.id.btnOverhead)
         locationHelper = LocationHelper(this)
 
         renderer = GlobeRenderer(this)
@@ -138,8 +137,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
                 if (scaleDetector.isInProgress) return false
-                renderer.yaw -= dx * 0.006f
-                renderer.pitch = (renderer.pitch + dy * 0.006f).coerceIn(-1.45f, 1.45f)
+                renderer.rotateBy(dx, dy)
                 return true
             }
 
@@ -164,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         btnZoomIn.setOnClickListener { renderer.distance = (renderer.distance * 0.78f).coerceIn(1.25f, 14f) }
         btnZoomOut.setOnClickListener { renderer.distance = (renderer.distance * 1.28f).coerceIn(1.25f, 14f) }
         btnLocation.setOnClickListener { ensureLocation() }
+        btnOverhead.setOnClickListener { showOverheadSheet() }
 
         theme = AppTheme.fromKey(getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_THEME, AppTheme.DARK.key))
         applyPalette(theme)
@@ -194,7 +193,6 @@ class MainActivity : AppCompatActivity() {
         headerSubtitle.setTextColor(palette.textSecondary)
         countView.setTextColor(palette.accent)
         statusView.setTextColor(palette.accent)
-        hintView.setTextColor(palette.textSecondary)
         errorTitle.setTextColor(palette.textPrimary)
         errorMessage.setTextColor(palette.textSecondary)
         errorCard.background = rounded(palette.surfaceAlt, palette.stroke, 18)
@@ -208,6 +206,8 @@ class MainActivity : AppCompatActivity() {
         btnColors.setTextColor(palette.textPrimary)
         btnLocation.background = rounded(palette.surfaceAlt, palette.stroke, 17)
         btnLocation.setTextColor(palette.accent)
+        btnOverhead.background = rounded(palette.accent, 0, 20)
+        btnOverhead.setTextColor(palette.onAccent)
         applyFilter(renderer.filter)
     }
 
@@ -400,7 +400,6 @@ class MainActivity : AppCompatActivity() {
             String.format(Locale.US, "%.2f°", lat),
             String.format(Locale.US, "%.2f°", lon)
         )
-        showOverheadSheet()
         repository.snapshot?.let { updateOverhead(it) }
     }
 
@@ -459,6 +458,8 @@ class MainActivity : AppCompatActivity() {
         val items = Overhead.compute(repository.objects, snap, lat, lon, observerAltKm)
         val top = items.take(MAX_OVERHEAD)
         val order = top.map { it.index }
+        btnOverhead.text = getString(R.string.overhead_button, items.size)
+        btnOverhead.visibility = View.VISIBLE
 
         if (order != overheadOrder) {
             overheadOrder = order

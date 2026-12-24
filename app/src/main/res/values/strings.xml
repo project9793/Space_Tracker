@@ -54,4 +54,6 @@
     <string name="overhead_empty">No satellite above the horizon right now.</string>
     <string name="location_settings_hint">Location permission is off. Allow it in App info → Permissions → Location.</string>
     <string name="location_services_off">Location (GPS) is off. Turn it on in Settings → Location, then tap ◎.</string>
+    <string name="overhead_button">%1$d overhead</string>
+    <string name="overhead_button_zero">Overhead · 0</string>
 </resources>

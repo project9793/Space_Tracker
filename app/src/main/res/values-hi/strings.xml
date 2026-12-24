@@ -54,4 +54,6 @@
     <string name="overhead_empty">अभी कोई सैटेलाइट क्षितिज के ऊपर नहीं है।</string>
     <string name="location_settings_hint">लोकेशन की अनुमति बंद है। App info → Permissions → Location में चालू कीजिए।</string>
     <string name="location_services_off">लोकेशन (GPS) बंद है। Settings → Location में चालू कीजिए, फिर ◎ दबाइए।</string>
+    <string name="overhead_button">%1$d ऊपर</string>
+    <string name="overhead_button_zero">ऊपर · 0</string>
 </resources>
