@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private var overheadDialog: BottomSheetDialog? = null
     private var overheadRows: LinearLayout? = null
     private var overheadOrder: List<Int> = emptyList()
+    private var permissionAsked = false
 
     private var theme = AppTheme.DARK
     private var palette = paletteFor(AppTheme.DARK)
@@ -169,6 +170,13 @@ class MainActivity : AppCompatActivity() {
 
         repository = SatelliteRepository(this)
         startLoad()
+
+        // Ask for location as soon as the app opens, and centre the globe on it.
+        if (locationHelper.hasPermission()) {
+            onLocationReady()
+        } else {
+            requestLocationPermission()
+        }
     }
 
     // ------------------------------------------------------------------ theme
@@ -325,13 +333,30 @@ class MainActivity : AppCompatActivity() {
     private fun ensureLocation() {
         if (locationHelper.hasPermission()) {
             onLocationReady()
+        } else if (!shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && permissionAsked) {
+            // The user turned the permission off for good - send them to the app settings.
+            showMessage(getString(R.string.location_settings_hint))
+            try {
+                startActivity(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: Exception) {
+            }
         } else {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                REQUEST_LOCATION
-            )
+            requestLocationPermission()
         }
+    }
+
+    private fun requestLocationPermission() {
+        permissionAsked = true
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            REQUEST_LOCATION
+        )
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -342,9 +367,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun onLocationReady() {
         val cached = locationHelper.lastKnown()
-        if (cached != null) applyObserver(cached.latitude, cached.longitude, cached.altitude / 1000.0)
-        countView.text = getString(R.string.location_waiting)
-        locationHelper.requestFix { location ->
+        if (cached != null) {
+            applyObserver(cached.latitude, cached.longitude, cached.altitude / 1000.0)
+        } else {
+            countView.text = getString(R.string.location_waiting)
+        }
+        locationHelper.requestFix(15000L) { location ->
             if (location != null) {
                 applyObserver(location.latitude, location.longitude, location.altitude / 1000.0)
             } else if (cached == null) {

@@ -52,4 +52,5 @@
     <string name="overhead_subtitle">%1$s, %2$s के ऊपर · ट्रैक देखने के लिए किसी पर टैप कीजिए</string>
     <string name="overhead_row">%1$s° ऊपर · %2$s किमी ऊँचाई · %3$s किमी/से · %4$s° से</string>
     <string name="overhead_empty">अभी कोई सैटेलाइट क्षितिज के ऊपर नहीं है।</string>
+    <string name="location_settings_hint">लोकेशन की अनुमति बंद है। App info → Permissions → Location में चालू कीजिए।</string>
 </resources>

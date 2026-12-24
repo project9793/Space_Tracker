@@ -6,9 +6,13 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Small wrapper around LocationManager — no Play Services needed. */
 class LocationHelper(private val context: Context) {
@@ -32,37 +36,73 @@ class LocationHelper(private val context: Context) {
         return best
     }
 
-    /** Requests one fresh fix; the callback runs on the main thread. */
-    fun requestFix(onFix: (Location?) -> Unit) {
+    /**
+     * Requests one fresh fix from every enabled provider and answers exactly once,
+     * on the main thread. [onFix] gets null when no fix arrived within [timeoutMs].
+     */
+    fun requestFix(timeoutMs: Long = 15000L, onFix: (Location?) -> Unit) {
         val lm = manager()
         if (lm == null) {
             onFix(null)
             return
         }
-        val provider = when {
-            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-            else -> null
+        val providers = try {
+            lm.getProviders(true).filter {
+                it == LocationManager.GPS_PROVIDER ||
+                    it == LocationManager.NETWORK_PROVIDER ||
+                    it == LocationManager.PASSIVE_PROVIDER
+            }
+        } catch (e: SecurityException) {
+            emptyList()
         }
-        if (provider == null) {
+        if (providers.isEmpty()) {
             onFix(null)
             return
         }
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                try { lm.removeUpdates(this) } catch (_: SecurityException) {}
+
+        val handler = Handler(Looper.getMainLooper())
+        val delivered = AtomicBoolean(false)
+
+        fun deliver(location: Location?) {
+            if (delivered.compareAndSet(false, true)) {
+                handler.removeCallbacksAndMessages(null)
                 onFix(location)
             }
-
-            override fun onProviderEnabled(provider: String) {}
-            override fun onProviderDisabled(provider: String) {}
-            @Deprecated("Required by LocationListener")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
         }
-        try {
-            lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
-        } catch (e: SecurityException) {
-            onFix(null)
+
+        handler.postDelayed({ deliver(null) }, timeoutMs)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val signal = CancellationSignal()
+            handler.postDelayed({ signal.cancel() }, timeoutMs)
+            for (provider in providers) {
+                try {
+                    lm.getCurrentLocation(provider, signal, ContextCompat.getMainExecutor(context)) { location ->
+                        if (location != null) deliver(location)
+                    }
+                } catch (e: SecurityException) {
+                    // keep trying the other providers
+                }
+            }
+        } else {
+            for (provider in providers) {
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        try { lm.removeUpdates(this) } catch (_: SecurityException) {}
+                        deliver(location)
+                    }
+
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                    @Deprecated("Required by LocationListener")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                }
+                try {
+                    lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                } catch (e: SecurityException) {
+                    // keep trying the other providers
+                }
+            }
         }
     }
 }

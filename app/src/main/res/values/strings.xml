@@ -52,4 +52,5 @@
     <string name="overhead_subtitle">Above %1$s, %2$s · tap one for its track</string>
     <string name="overhead_row">%1$s° up · %2$s km high · %3$s km/s · from %4$s°</string>
     <string name="overhead_empty">No satellite above the horizon right now.</string>
+    <string name="location_settings_hint">Location permission is off. Allow it in App info → Permissions → Location.</string>
 </resources>
