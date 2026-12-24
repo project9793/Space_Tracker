@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.spacetracker.threed"
     compileSdk = 35
-    defaultConfig { applicationId = "com.spacetracker.threed"; minSdk = 23; targetSdk = 35; versionCode = 8; versionName = "2.6" }
+    defaultConfig { applicationId = "com.spacetracker.threed"; minSdk = 23; targetSdk = 35; versionCode = 9; versionName = "2.7" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

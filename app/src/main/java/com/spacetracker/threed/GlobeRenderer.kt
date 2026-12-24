@@ -44,6 +44,8 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     @Volatile private var pendingObserver: FloatArray? = null
     private var trackVbo = 0
     private var trackCount = 0
+    private var bordersVbo = 0
+    private var bordersCount = 0
     private var markerVbo = 0
     private var markerCount = 0
 
@@ -124,6 +126,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uEarthTex = 0
     private var uEarthLight = 0
     private var uEarthCam = 0
+    private var uEarthModel = 0
     private var aEarthPos = 0
     private var aEarthNormal = 0
     private var aEarthUv = 0
@@ -136,6 +139,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private var uPointMvp = 0
     private var uPointSize = 0
+    private var uPointAlpha = 0
     private var aPointPos = 0
     private var aPointColor = 0
 
@@ -212,6 +216,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uEarthTex = GLES20.glGetUniformLocation(earthProgram, "uTex")
         uEarthLight = GLES20.glGetUniformLocation(earthProgram, "uLightDir")
         uEarthCam = GLES20.glGetUniformLocation(earthProgram, "uCamPos")
+        uEarthModel = GLES20.glGetUniformLocation(earthProgram, "uModel")
         aEarthPos = GLES20.glGetAttribLocation(earthProgram, "aPos")
         aEarthNormal = GLES20.glGetAttribLocation(earthProgram, "aNormal")
         aEarthUv = GLES20.glGetAttribLocation(earthProgram, "aUv")
@@ -226,11 +231,13 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         pointProgram = buildProgram(POINT_VS, POINT_FS)
         uPointMvp = GLES20.glGetUniformLocation(pointProgram, "uMVP")
         uPointSize = GLES20.glGetUniformLocation(pointProgram, "uSize")
+        uPointAlpha = GLES20.glGetUniformLocation(pointProgram, "uAlpha")
         aPointPos = GLES20.glGetAttribLocation(pointProgram, "aPos")
         aPointColor = GLES20.glGetAttribLocation(pointProgram, "aColor")
 
         buildSphere(1f, 64, 48)
         buildStars(1400)
+        buildBorders()
         earthTexture = loadTexture("earth.jpg")
     }
 
@@ -252,6 +259,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         drawStars()
         drawEarth()
         drawGlow()
+        drawBorders()
         drawTrack()
         drawObserverMarker()
         drawSatellites()
@@ -357,11 +365,71 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
     }
 
+    private fun buildBorders() {
+        val points = ArrayList<Float>(12000)
+        try {
+            context.assets.open("borders.txt").bufferedReader().useLines { lines ->
+                for (line in lines) {
+                    val tokens = line.trim().split(' ')
+                    var prevLat = Double.NaN
+                    var prevLon = Double.NaN
+                    for (token in tokens) {
+                        val comma = token.indexOf(',')
+                        if (comma <= 0) continue
+                        val lon = token.substring(0, comma).toDoubleOrNull() ?: continue
+                        val lat = token.substring(comma + 1).toDoubleOrNull() ?: continue
+                        if (!prevLat.isNaN()) {
+                            appendRenderPoint(points, prevLat, prevLon)
+                            appendRenderPoint(points, lat, lon)
+                        }
+                        prevLat = lat
+                        prevLon = lon
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // no borders asset - the globe still works
+        }
+        if (points.isNotEmpty()) {
+            val data = points.toFloatArray()
+            bordersCount = data.size / 3
+            bordersVbo = upload(bordersVbo, data)
+        }
+    }
+
+    private fun appendRenderPoint(out: ArrayList<Float>, latDeg: Double, lonDeg: Double) {
+        val lat = Math.toRadians(latDeg)
+        val lon = Math.toRadians(lonDeg)
+        val r = 1.0015f
+        out.add((cos(lat) * sin(lon)).toFloat() * r)
+        out.add(sin(lat).toFloat() * r)
+        out.add((cos(lat) * cos(lon)).toFloat() * r)
+    }
+
+    private fun drawBorders() {
+        if (bordersCount == 0) return
+        GLES20.glUseProgram(pointProgram)
+        GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
+        GLES20.glUniform1f(uPointSize, 1f)
+        GLES20.glUniform1f(uPointAlpha, 0.55f)
+        GLES20.glDisableVertexAttribArray(aPointColor)
+        val c = if (lightTheme) 0.25f else 0.82f
+        GLES20.glVertexAttrib3f(aPointColor, c, c, c)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, bordersVbo)
+        GLES20.glEnableVertexAttribArray(aPointPos)
+        GLES20.glVertexAttribPointer(aPointPos, 3, GLES20.GL_FLOAT, false, 0, 0)
+        GLES20.glLineWidth(1.2f)
+        GLES20.glDrawArrays(GLES20.GL_LINES, 0, bordersCount)
+        GLES20.glDisableVertexAttribArray(aPointPos)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+    }
+
     private fun drawTrack() {
         if (trackCount < 2) return
         GLES20.glUseProgram(pointProgram)
         GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
         GLES20.glUniform1f(uPointSize, 1f)
+        GLES20.glUniform1f(uPointAlpha, 1f)
         GLES20.glDisableVertexAttribArray(aPointColor)
         GLES20.glVertexAttrib3f(aPointColor, accentColor[0], accentColor[1], accentColor[2])
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, trackVbo)
@@ -378,6 +446,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES20.glUseProgram(pointProgram)
         GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
         GLES20.glUniform1f(uPointSize, 14f * densityScale)
+        GLES20.glUniform1f(uPointAlpha, 1f)
         GLES20.glDisableVertexAttribArray(aPointColor)
         GLES20.glVertexAttrib3f(aPointColor, accentColor[0], accentColor[1], accentColor[2])
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, markerVbo)
@@ -393,6 +462,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES20.glUseProgram(pointProgram)
         GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvp, 0)
         GLES20.glUniform1f(uPointSize, (if (lightTheme) 3.6f else 3.2f) * densityScale)
+        GLES20.glUniform1f(uPointAlpha, 1f)
 
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, satVbo)
         GLES20.glEnableVertexAttribArray(aPointPos)
@@ -416,6 +486,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES20.glUniformMatrix4fv(uEarthMvp, 1, false, mvp, 0)
         GLES20.glUniform3f(uEarthLight, 0.72f, 0.38f, 0.58f)
         GLES20.glUniform3f(uEarthCam, eye[0], eye[1], eye[2])
+        GLES20.glUniformMatrix4fv(uEarthModel, 1, false, rot, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, earthTexture)
         GLES20.glUniform1i(uEarthTex, 0)
@@ -454,6 +525,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES20.glUseProgram(pointProgram)
         GLES20.glUniformMatrix4fv(uPointMvp, 1, false, mvpNoModel, 0)
         GLES20.glUniform1f(uPointSize, 1.6f * densityScale)
+        GLES20.glUniform1f(uPointAlpha, 1f)
         GLES20.glDepthMask(false)
 
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, starVbo)
@@ -643,6 +715,7 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
         private const val EARTH_VS = """
             uniform mat4 uMVP;
+            uniform mat4 uModel;
             attribute vec3 aPos;
             attribute vec3 aNormal;
             attribute vec2 aUv;
@@ -651,8 +724,8 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
             varying vec3 vWorld;
             void main() {
                 vUv = aUv;
-                vNormal = aNormal;
-                vWorld = aPos;
+                vNormal = mat3(uModel) * aNormal;
+                vWorld = (uModel * vec4(aPos, 1.0)).xyz;
                 gl_Position = uMVP * vec4(aPos, 1.0);
             }
         """
@@ -670,10 +743,11 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 vec3 l = normalize(uLightDir);
                 float diffuse = max(dot(n, l), 0.0);
                 vec3 base = texture2D(uTex, vUv).rgb;
-                vec3 color = base * (0.16 + 1.05 * diffuse);
+                // Gentle light so deserts and ice do not clip to white.
+                vec3 color = base * (0.38 + 0.62 * diffuse);
                 vec3 viewDir = normalize(uCamPos - vWorld);
-                float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-                color += vec3(0.10, 0.34, 0.75) * rim * 0.85;
+                float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.5);
+                color += vec3(0.08, 0.26, 0.55) * rim * 0.55;
                 gl_FragColor = vec4(color, 1.0);
             }
         """
@@ -720,9 +794,10 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
         private const val POINT_FS = """
             precision mediump float;
+            uniform float uAlpha;
             varying vec3 vColor;
             void main() {
-                gl_FragColor = vec4(vColor, 1.0);
+                gl_FragColor = vec4(vColor, uAlpha);
             }
         """
     }
