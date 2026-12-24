@@ -47,6 +47,23 @@ class GlobeRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var markerVbo = 0
     private var markerCount = 0
 
+    fun applyPalette(palette: Palette) {
+        spaceColor = floatArrayOf(
+            ((palette.space shr 16) and 0xFF) / 255f,
+            ((palette.space shr 8) and 0xFF) / 255f,
+            (palette.space and 0xFF) / 255f
+        )
+        glowColor = palette.glow
+        starColor = palette.star
+        accentColor = floatArrayOf(
+            ((palette.accent shr 16) and 0xFF) / 255f,
+            ((palette.accent shr 8) and 0xFF) / 255f,
+            (palette.accent and 0xFF) / 255f
+        )
+        lightTheme = palette.light
+        appliedSelected = -2 // force the point colours to be rebuilt
+    }
+
     /** Ground track points in render units (3 floats per point). */
     fun setTrack(points: FloatArray) {
         pendingTrack = points
